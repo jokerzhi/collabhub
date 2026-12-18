@@ -40,7 +40,7 @@ Flyway 的版本号是**全局唯一**的，`V1`、`V2`、`V3` 一旦被某个�
 | 模块 | 号段 | 当前最高 |
 |---|---|---|
 | platform | V0001 – V0999 | V1 |
-| identity | V1001 – V1999 | V1001 |
+| identity | V1001 – V1999 | V1002 |
 | workspace | V2001 – V2999 | V2001 |
 | document | V3001 – V3999 | — |
 | file | V4001 – V4999 | — |
@@ -87,3 +87,5 @@ spring.flyway.locations: classpath:db/migration
 3. 脚本必须可重复执行到「同一个最终状态」的理解下编写 —— 但**不要**用
    `IF NOT EXISTS` 掩盖问题，构建期就该暴露冲突。
 4. 生产环境禁止 `flyway clean`（配置里已设 `clean-disabled: true`）。
+5. 配置 `out-of-order: true`：某个高号段模块已上线后，其他模块仍可能新增较低号段脚本。
+   该开关只允许**尚未执行的新脚本**补入，不会绕过 checksum，也不允许修改已执行脚本。

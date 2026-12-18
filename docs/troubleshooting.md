@@ -239,6 +239,15 @@ docker logs ch-redis --tail 100        # 直接看容器
 | **修法** | 请求头写 `Content-Type: application/json; charset=UTF-8`；中文使用 `\\uXXXX` 转义，或从确认无 BOM 的 UTF-8 文件执行 `curl --data-binary @request.json` |
 | **验证** | 同一请求返回 201，响应和数据库中的中文名称完整 |
 
+### 5.12 新增低号段迁移时报 `Detected resolved migration not applied`
+
+| | |
+|---|---|
+| **现象** | V2001 已执行后新增 V1002，启动提示 `Detected resolved migration not applied to database: 1002`，并建议 `outOfOrder=true` |
+| **原因** | 各模块按独立号段演进，新脚本不一定比数据库中已有版本号更大；默认 Flyway 会拒绝乱序补入 |
+| **修法** | 公共配置设置 `spring.flyway.out-of-order: true`；只允许未执行的新脚本补入，不修改历史脚本，checksum 校验仍开启 |
+| **验证** | 迁移表中新增 V1002 且 `success=1`；系统信息中的最高版本仍可为 V2001，它不是“最近执行版本” |
+
 ---
 
 ## 6. 两个完整案例

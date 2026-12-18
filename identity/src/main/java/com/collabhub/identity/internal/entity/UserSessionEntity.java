@@ -38,8 +38,13 @@ public class UserSessionEntity {
 
     private LocalDateTime expiresAt;
 
-    /** 非空表示已吊销（登出 / 改密 / 检测到重放）。 */
+    private Long rotatedToSessionId;
+
+    /** 非空表示已吊销（轮换 / 登出 / 改密 / 检测到重放）。 */
     private LocalDateTime revokedAt;
+
+    /** ROTATED 才属于重放检测的判定依据；其他原因按普通无效令牌处理。 */
+    private String revokeReason;
 
     public Long getId() {
         return id;
@@ -119,5 +124,21 @@ public class UserSessionEntity {
 
     public void setRevokedAt(LocalDateTime revokedAt) {
         this.revokedAt = revokedAt;
+    }
+
+    public Long getRotatedToSessionId() {
+        return rotatedToSessionId;
+    }
+
+    public void setRotatedToSessionId(Long rotatedToSessionId) {
+        this.rotatedToSessionId = rotatedToSessionId;
+    }
+
+    public String getRevokeReason() {
+        return revokeReason;
+    }
+
+    public void setRevokeReason(String revokeReason) {
+        this.revokeReason = revokeReason;
     }
 }

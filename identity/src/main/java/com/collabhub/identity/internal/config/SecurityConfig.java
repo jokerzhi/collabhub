@@ -39,7 +39,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.POST,
-                                "/api/v1/identity/users", "/api/v1/identity/sessions").permitAll()
+                                "/api/v1/identity/users", "/api/v1/identity/sessions",
+                                "/api/v1/identity/sessions/refresh").permitAll()
                         .requestMatchers("/api/v1/system/info", "/actuator/health/**").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(bearerFilter, UsernamePasswordAuthenticationFilter.class)

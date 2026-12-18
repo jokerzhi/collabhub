@@ -15,7 +15,8 @@
 - ✅ M2-4：Spring Security 认证过滤器、当前用户接口
 - ✅ M2-5：创建工作空间，唯一 slug，创建者自动成为 OWNER（V2001）
 - ✅ M2-6：空间列表与切换，使用 `X-Workspace-Id` 建立经成员校验的当前空间上下文
-- ⏳ 后续：空间成员管理、项目管理、文档、附件和审计
+- ✅ M2-7：refresh token 一次性轮换；重放旧令牌时吊销该用户全部会话（V1002）
+- ⏳ 后续：邮箱验证、登出与改密、空间成员管理、项目、文档、附件和审计
 - 前端 Vue 3 从 M3 开始；M2 只交付 API
 
 ## 技术栈
@@ -109,6 +110,7 @@ curl http://localhost:8080/api/v1/system/info
 |---|---|---|---|
 | POST | `/api/v1/identity/users` | 公开 | 注册，201 |
 | POST | `/api/v1/identity/sessions` | 公开 | 登录，200 + 双令牌 |
+| POST | `/api/v1/identity/sessions/refresh` | refresh token | 一次性轮换双令牌；旧令牌重放时吊销全部会话 |
 | GET | `/api/v1/identity/users/me` | Bearer | 当前用户，200 |
 | POST | `/api/v1/workspaces` | Bearer | 创建工作空间，201，创建者为 OWNER |
 | GET | `/api/v1/workspaces` | Bearer | 返回当前用户加入的空间数组 |

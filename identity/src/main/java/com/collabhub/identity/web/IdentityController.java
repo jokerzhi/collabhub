@@ -3,9 +3,11 @@ package com.collabhub.identity.web;
 import com.collabhub.identity.api.LoginRequest;
 import com.collabhub.identity.api.LoginResponse;
 import com.collabhub.identity.api.RegisterRequest;
+import com.collabhub.identity.api.RefreshSessionRequest;
 import com.collabhub.identity.api.UserView;
 import com.collabhub.identity.internal.service.ClientInfo;
 import com.collabhub.identity.internal.service.LoginService;
+import com.collabhub.identity.internal.service.RefreshSessionService;
 import com.collabhub.identity.internal.service.RegistrationService;
 import com.collabhub.platform.security.CurrentUser;
 import jakarta.servlet.http.HttpServletRequest;
@@ -41,10 +43,14 @@ public class IdentityController {
 
     private final RegistrationService registrationService;
     private final LoginService loginService;
+    private final RefreshSessionService refreshSessionService;
 
-    public IdentityController(RegistrationService registrationService, LoginService loginService) {
+    public IdentityController(RegistrationService registrationService,
+                              LoginService loginService,
+                              RefreshSessionService refreshSessionService) {
         this.registrationService = registrationService;
         this.loginService = loginService;
+        this.refreshSessionService = refreshSessionService;
     }
 
     /**
@@ -83,6 +89,20 @@ public class IdentityController {
                                                HttpServletRequest http) {
         ClientInfo client = new ClientInfo(clientIp(http), http.getHeader("User-Agent"));
         return ResponseEntity.ok(loginService.login(request, client));
+    }
+
+    /**
+     * FR-AUTH-004：一次性刷新令牌轮换。
+     *
+     * <p>该接口不需要 Authorization 头，客户端只提交 refresh token。每次成功都会使旧
+     * refresh token 失效；如果旧令牌被再次使用，该用户的全部会话都会被吊销。
+     *
+     * @param request 客户端保存的 refresh token 原文
+     * @return 与登录响应一致的新双令牌和用户信息
+     */
+    @PostMapping("/sessions/refresh")
+    public ResponseEntity<LoginResponse> refresh(@Valid @RequestBody RefreshSessionRequest request) {
+        return ResponseEntity.ok(refreshSessionService.refresh(request));
     }
 
     /**

@@ -1,6 +1,7 @@
 package com.collabhub.identity.internal.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.collabhub.identity.internal.domain.SessionRefreshState;
 import com.collabhub.identity.internal.entity.UserSessionEntity;
 import com.collabhub.identity.internal.mapper.UserSessionMapper;
 import org.springframework.stereotype.Repository;
@@ -8,22 +9,15 @@ import org.springframework.stereotype.Repository;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Optional;
+
+import static java.util.Objects.requireNonNull;
 
 /**
- * 登录会话的持久化。
+ * 登录会话的持久化适配层。
  *
- * <p>一条记录 = 一个 refresh token = 一台"已登录的设备"。
- * 有了这张表才能做到：
- * <ul>
- *   <li>登出时精确吊销<b>当前</b>设备，而不是把用户所有设备踢下线</li>
- *   <li>列出"我在哪些设备上登录过"，并单独撤销某台（FR-AUTH-009）</li>
- *   <li>改密后批量吊销全部会话</li>
- * </ul>
- *
- * <p>存的是令牌的 <b>SHA-256 哈希</b>而不是原文：数据库被拖走时，哈希换不出可用令牌。
- *
- * <p>不负责：令牌的生成与哈希（{@code RefreshTokenFactory}），
- * 也不负责判断会话是否有效（调用方查 {@code revoked_at} 和 {@code expires_at}）。
+ * <p>数据库只保存 refresh token 的 SHA-256 哈希。刷新时通过行锁读取会话，返回不含
+ * 令牌原文和哈希的不可变快照；所有 DATETIME 都在此处按 UTC 与 Instant 互转。
  */
 @Repository
 public class UserSessionRepository {
@@ -31,29 +25,20 @@ public class UserSessionRepository {
     private final UserSessionMapper sessionMapper;
 
     public UserSessionRepository(UserSessionMapper sessionMapper) {
-        this.sessionMapper = sessionMapper;
+        this.sessionMapper = requireNonNull(sessionMapper);
     }
 
     /**
      * 写入一条会话。
      *
-     * <p>唯一索引 {@code uk_user_session_token} 保证同一串令牌不会出现在两个会话里 ——
-     * 如果出现重复插入，说明随机数生成出了问题，应该让它直接报错而不是静默吞掉。
-     *
-     * @param userId           用户 ID
-     * @param refreshTokenHash SHA-256 十六进制（64 字符）
-     * @param ipAddress        客户端 IP，仅用于展示和异常检测，不做访问控制
-     * @param userAgent        原始 UA 串
-     * @param createdAt        签发时刻
-     * @param expiresAt        过期时刻（7 天后）
+     * @return 新会话的自增主键，刷新轮换时用于连接旧会话与新会话
      */
-    public void insert(long userId,
+    public long insert(long userId,
                        String refreshTokenHash,
                        String ipAddress,
                        String userAgent,
                        Instant createdAt,
                        Instant expiresAt) {
-
         UserSessionEntity entity = new UserSessionEntity();
         entity.setUserId(userId);
         entity.setRefreshTokenHash(refreshTokenHash);
@@ -64,9 +49,13 @@ public class UserSessionRepository {
         entity.setExpiresAt(utc(expiresAt));
 
         sessionMapper.insert(entity);
+        if (entity.getId() == null) {
+            throw new IllegalStateException("插入 user_session 后没有拿到自增主键");
+        }
+        return entity.getId();
     }
 
-    /** 按哈希查会话 ID，用于测试与后续的刷新/吊销逻辑。 */
+    /** 按哈希查会话 ID，用于测试和诊断。 */
     public Long findIdByHash(String refreshTokenHash) {
         UserSessionEntity entity = sessionMapper.selectOne(
                 new LambdaQueryWrapper<UserSessionEntity>()
@@ -76,15 +65,31 @@ public class UserSessionRepository {
         return entity == null ? null : entity.getId();
     }
 
-    // ---------------------------------------------------------------- 工具
+    /** 刷新时读取并锁定当前会话，防止同一 refresh token 被并发轮换。 */
+    public Optional<UserSessionSnapshot> findForUpdate(String refreshTokenHash) {
+        return Optional.ofNullable(sessionMapper.selectByHashForUpdate(refreshTokenHash))
+                .map(UserSessionRepository::toSnapshot);
+    }
 
-    /**
-     * 按列宽截断。
-     *
-     * <p>UA 串可以任意长（有些爬虫会塞几千字符），直接入库会被 MySQL 严格模式拒绝，
-     * 导致登录接口在"用户一切正常"的情况下 500。截断比放宽列宽更稳：
-     * 我们只需要它够用来识别设备，不需要完整保真。
-     */
+    /** 将当前会话标记为已轮换；行锁确保同一时刻只有一个请求完成此操作。 */
+    public void markRotated(long oldSessionId, long newSessionId, Instant now) {
+        int updated = sessionMapper.markRotated(oldSessionId, newSessionId, utc(now));
+        if (updated != 1) {
+            throw new IllegalStateException("会话已被其他请求轮换或吊销，sessionId=" + oldSessionId);
+        }
+    }
+
+    /** 吊销用户全部有效会话，返回实际更新的行数。 */
+    public int revokeAllActive(long userId, String reason, Instant now) {
+        return sessionMapper.revokeAllActive(userId, reason, utc(now));
+    }
+
+    private static UserSessionSnapshot toSnapshot(UserSessionEntity entity) {
+        return new UserSessionSnapshot(entity.getId(), entity.getUserId(), entity.getIpAddress(),
+                entity.getUserAgent(), instant(entity.getExpiresAt()), instant(entity.getRevokedAt()),
+                entity.getRevokeReason(), entity.getRotatedToSessionId());
+    }
+
     private static String truncate(String value, int maxLength) {
         if (value == null) {
             return null;
@@ -94,5 +99,27 @@ public class UserSessionRepository {
 
     private static LocalDateTime utc(Instant instant) {
         return LocalDateTime.ofInstant(instant, ZoneOffset.UTC);
+    }
+
+    private static Instant instant(LocalDateTime value) {
+        return value == null ? null : value.toInstant(ZoneOffset.UTC);
+    }
+
+    /**
+     * 刷新流程使用的会话快照，不包含令牌原文或哈希。
+     */
+    public record UserSessionSnapshot(
+            long id,
+            long userId,
+            String ipAddress,
+            String userAgent,
+            Instant expiresAt,
+            Instant revokedAt,
+            String revokeReason,
+            Long rotatedToSessionId
+    ) {
+        public SessionRefreshState toRefreshState() {
+            return new SessionRefreshState(expiresAt, revokedAt, revokeReason, rotatedToSessionId);
+        }
     }
 }

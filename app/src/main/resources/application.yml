@@ -26,6 +26,8 @@ spring:
     locations: classpath:db/migration
     baseline-on-migrate: false
     validate-on-migrate: true
+    # 各模块按独立号段演进：V2001 上线后仍可能新增 V1002，必须允许未执行脚本乱序补入
+    out-of-order: true
     clean-disabled: true
 
   jackson:
