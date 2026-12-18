@@ -7,12 +7,14 @@ import com.collabhub.workspace.internal.service.WorkspaceService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
+import java.util.List;
 
 import static java.util.Objects.requireNonNull;
 
@@ -30,6 +32,23 @@ public class WorkspaceController {
 
     public WorkspaceController(WorkspaceService workspaces) {
         this.workspaces = requireNonNull(workspaces);
+    }
+
+    /** FR-WS-002：返回当前用户可加入的空间列表，供前端空间切换器使用。 */
+    @GetMapping
+    public ResponseEntity<List<WorkspaceView>> listMine(@AuthenticationPrincipal CurrentUser currentUser) {
+        return ResponseEntity.ok(workspaces.listMine(currentUser.id()));
+    }
+
+    /**
+     * FR-WS-002：读取当前选择的空间。
+     *
+     * <p>客户端在请求头 X-Workspace-Id 中保存并传递选择；WorkspaceContextFilter 已校验成员关系。
+     * 未携带请求头返回 400，非成员返回 404。
+     */
+    @GetMapping("/current")
+    public ResponseEntity<WorkspaceView> current(@AuthenticationPrincipal CurrentUser currentUser) {
+        return ResponseEntity.ok(workspaces.current(currentUser.id()));
     }
 
     /**

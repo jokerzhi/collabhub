@@ -1,6 +1,8 @@
 package com.collabhub.workspace.internal.service;
 
 import com.collabhub.platform.error.BusinessException;
+import com.collabhub.platform.workspace.WorkspaceContext;
+import com.collabhub.platform.workspace.WorkspaceContextHolder;
 import com.collabhub.workspace.api.WorkspaceView;
 import com.collabhub.workspace.internal.domain.WorkspaceSlug;
 import com.collabhub.workspace.internal.repository.WorkspaceRepository;
@@ -10,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 
 import static java.util.Objects.requireNonNull;
 
@@ -48,5 +51,25 @@ public class WorkspaceService {
             throw new BusinessException(HttpStatus.CONFLICT,
                     "WORKSPACE_SLUG_CONFLICT", "空间标识生成冲突，请重试");
         }
+    }
+
+    /** 返回当前用户加入的全部有效空间；这是空间切换器的候选列表。 */
+    @Transactional(readOnly = true)
+    public List<WorkspaceView> listMine(long userId) {
+        return workspaces.findActiveByUserId(userId);
+    }
+
+    /**
+     * 返回当前请求选择的空间。
+     *
+     * <p>过滤器已经完成一次成员校验；这里再次按当前用户读取公开视图，确保响应包含最新资料，
+     * 且任何一侧被软删除时仍统一返回 404。
+     */
+    @Transactional(readOnly = true)
+    public WorkspaceView current(long userId) {
+        WorkspaceContext context = WorkspaceContextHolder.require();
+        return workspaces.findActiveMembership(context.workspaceId(), userId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND,
+                        "WORKSPACE_NOT_FOUND", "空间不存在或不可访问"));
     }
 }

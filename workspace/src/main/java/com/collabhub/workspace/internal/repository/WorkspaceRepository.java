@@ -10,6 +10,8 @@ import org.springframework.stereotype.Repository;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
 
 import static java.util.Objects.requireNonNull;
 
@@ -20,7 +22,7 @@ import static java.util.Objects.requireNonNull;
  * MyBatis 实体、主键回填和 UTC 时间转换都留在本类，不向 Service 暴露框架类型。
  */
 @Repository
-public class WorkspaceRepository {
+public class WorkspaceRepository implements WorkspaceMembershipReader {
 
     private final WorkspaceMapper workspaceMapper;
     private final WorkspaceMemberMapper memberMapper;
@@ -58,6 +60,30 @@ public class WorkspaceRepository {
         memberMapper.insert(owner);
 
         return new WorkspaceView(workspace.getId(), name, slug, workspace.getStatus(), "OWNER", now);
+    }
+
+    /** 返回当前用户所有有效空间，不包含已移出或已软删除的成员记录。 */
+    public List<WorkspaceView> findActiveByUserId(long userId) {
+        return memberMapper.selectActiveByUserId(userId).stream().map(this::toView).toList();
+    }
+
+    /**
+     * 查询指定用户在一个空间中的有效成员关系。
+     * 查询不到时调用方统一返回 404，不能借此区分空间不存在与无权限。
+     */
+    @Override
+    public Optional<WorkspaceView> findActiveMembership(long workspaceId, long userId) {
+        return Optional.ofNullable(memberMapper.selectActiveMembership(workspaceId, userId))
+                .map(this::toView);
+    }
+
+    private WorkspaceView toView(WorkspaceEntity entity) {
+        return new WorkspaceView(entity.getId(), entity.getName(), entity.getSlug(), entity.getStatus(),
+                entity.getRole(), instant(entity.getCreatedAt()));
+    }
+
+    private static Instant instant(LocalDateTime value) {
+        return value.toInstant(ZoneOffset.UTC);
     }
 
     private static LocalDateTime utc(Instant instant) {

@@ -14,7 +14,8 @@
 - ✅ M2-3：登录、JWT 双令牌、连续失败锁定
 - ✅ M2-4：Spring Security 认证过滤器、当前用户接口
 - ✅ M2-5：创建工作空间，唯一 slug，创建者自动成为 OWNER（V2001）
-- ⏳ 后续：空间成员与数据隔离、项目管理、文档、附件和审计
+- ✅ M2-6：空间列表与切换，使用 `X-Workspace-Id` 建立经成员校验的当前空间上下文
+- ⏳ 后续：空间成员管理、项目管理、文档、附件和审计
 - 前端 Vue 3 从 M3 开始；M2 只交付 API
 
 ## 技术栈
@@ -110,8 +111,12 @@ curl http://localhost:8080/api/v1/system/info
 | POST | `/api/v1/identity/sessions` | 公开 | 登录，200 + 双令牌 |
 | GET | `/api/v1/identity/users/me` | Bearer | 当前用户，200 |
 | POST | `/api/v1/workspaces` | Bearer | 创建工作空间，201，创建者为 OWNER |
+| GET | `/api/v1/workspaces` | Bearer | 返回当前用户加入的空间数组 |
+| GET | `/api/v1/workspaces/current` | Bearer + `X-Workspace-Id` | 返回当前选择的空间；缺少请求头 400，非成员 404 |
 | GET | `/api/v1/system/info` | 公开 | 应用、Java、数据库和迁移版本 |
 | GET | `/actuator/health` | 公开 | 健康检查 |
+
+空间切换采用无状态方式：客户端保存用户选择的空间 ID，后续空间相关请求携带 `X-Workspace-Id`。服务端逐请求校验有效成员关系并建立 `WorkspaceContext`，请求结束后清理；不根据客户端提交的角色或空间名称授权。
 
 错误统一使用 `application/problem+json`，包含稳定 `code`、用户可读 `detail` 和排障用 `traceId`。分页、接口契约和小步交付规则见 [AGENTS.md](AGENTS.md)。
 

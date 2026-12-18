@@ -17,6 +17,7 @@
 - ✅ M2-3：登录 `POST /api/v1/identity/sessions`（JWT 双令牌 + 失败锁定）
 - ✅ M2-4：受保护接口 + 认证过滤器（Spring Security；`GET /api/v1/identity/users/me` 用 accessToken 识别用户）
 - ✅ M2-5：创建工作空间（`V2001`；`POST /api/v1/workspaces`；唯一 slug + 创建者自动成为 OWNER）
+- ✅ M2-6：空间列表与切换（`GET /api/v1/workspaces`、`GET /api/v1/workspaces/current`；`X-Workspace-Id` + 成员校验 + 跨空间 404）
 - `document` 仍只有包声明，没有业务代码
 
 ---

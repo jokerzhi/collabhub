@@ -1,6 +1,7 @@
 package com.collabhub.workspace.internal.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 
@@ -23,6 +24,10 @@ public class WorkspaceEntity {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private LocalDateTime deletedAt;
+
+    /** 联表查询时保存当前用户角色；不是 workspace 表的列，不参与 insert/update。 */
+    @TableField(exist = false)
+    private String role;
 
     public Long getId() {
         return id;
@@ -78,5 +83,13 @@ public class WorkspaceEntity {
 
     public void setDeletedAt(LocalDateTime deletedAt) {
         this.deletedAt = deletedAt;
+    }
+
+    public String getRole() {
+        return role;
+    }
+
+    public void setRole(String role) {
+        this.role = role;
     }
 }
