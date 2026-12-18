@@ -1,0 +1,13 @@
+mybatis-plus:
+  configuration:
+    # 开发期保留 SQL 日志，便于检查 Wrapper 生成的真实语句
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+
+management:
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.collabhub: DEBUG

@@ -1,6 +1,9 @@
 spring:
   application:
     name: collabhub
+  profiles:
+    # 本地开发零配置使用 dev；生产部署必须通过 SPRING_PROFILES_ACTIVE=prod 显式切换
+    active: ${SPRING_PROFILES_ACTIVE:dev}
 
   # JDK 21+ 的虚拟线程：Tomcat 每个请求跑在虚拟线程上，
   # 后面调 MinIO / 调模型 API 这类阻塞 IO 不用再纠结线程池大小
@@ -64,9 +67,6 @@ mybatis-plus:
     # 数据库下划线列名 -> Java 驼峰属性。MP 默认就是 true，这里显式写出来，
     # 避免以后改全局配置时误以为它是默认关闭的
     map-underscore-to-camel-case: true
-    # 开发期把真实执行的 SQL 打到日志。Wrapper 拼出来的 SQL 是"看不见"的，
-    # 不开这个排查只能靠猜。生产环境应改成 NoLoggingImpl 或直接删掉这项
-    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
   global-config:
     banner: false
 
@@ -77,7 +77,6 @@ management:
         include: health,info,metrics
   endpoint:
     health:
-      show-details: always
       probes:
         enabled: true
   tracing:
@@ -90,5 +89,4 @@ logging:
     level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-},%X{requestId:-}]"
   level:
     root: INFO
-    com.collabhub: DEBUG
     org.flywaydb: INFO

@@ -1,0 +1,16 @@
+mybatis-plus:
+  configuration:
+    # 集成测试失败时需要看到迁移和业务 SQL；测试结束后不持久化这些日志
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+
+management:
+  endpoint:
+    health:
+      show-details: always
+  tracing:
+    sampling:
+      probability: 0.0
+
+logging:
+  level:
+    com.collabhub: INFO
