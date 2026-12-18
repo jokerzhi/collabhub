@@ -13,6 +13,11 @@ import java.util.Date;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+/**
+ * JWT 签发与校验的单元测试。覆盖有效 access token、错误 issuer 和非 access 类型令牌。
+ *
+ * @date 2026-12-18 15:23
+ */
 class JwtTokenIssuerTest {
 
     private static final String SECRET = "test-only-secret-0123456789abcdef0123456789abcdef";

@@ -27,6 +27,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>契约：POST /api/v1/workspaces 只接收 name；成功返回 201 和自动生成的 slug，
  * 创建者在 workspace_member 中必须是 OWNER。匿名请求 401，非法名称 400。
+ *
+ * @date 2026-12-18 15:23
  */
 @Testcontainers
 @SpringBootTest(classes = CollabHubApplication.class,

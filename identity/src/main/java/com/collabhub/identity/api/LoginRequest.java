@@ -15,6 +15,8 @@ import jakarta.validation.constraints.NotBlank;
  *
  * @param email    登录邮箱
  * @param password 明文密码，只在比对瞬间存在
+ *
+ * @date 2026-10-25 16:18
  */
 public record LoginRequest(
 

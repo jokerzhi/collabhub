@@ -9,6 +9,8 @@ import java.util.Optional;
  *
  * <p>独立的小接口让认证过滤器只依赖成员查询，不接触空间创建等写操作；实现仍由
  * WorkspaceRepository 提供，其他模块不能直接调用 internal 包。
+ *
+ * @date 2026-12-18 15:37
  */
 public interface WorkspaceMembershipReader {
 

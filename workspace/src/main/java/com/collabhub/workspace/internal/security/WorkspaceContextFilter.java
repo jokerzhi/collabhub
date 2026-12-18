@@ -31,6 +31,8 @@ import static java.util.Objects.requireNonNull;
  * <p>过滤器以最低优先级注册，从而位于 Spring Security 过滤器链之后、Controller 之前。
  * 没有请求头时只建立用户上下文，不强制选择空间；只有需要空间数据的接口才调用
  * WorkspaceContextHolder.require()。这样公开接口和空间列表仍可匿名规则正常工作。
+ *
+ * @date 2026-12-18 15:37
  */
 @Component
 @Order(Ordered.LOWEST_PRECEDENCE)

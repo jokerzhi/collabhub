@@ -18,6 +18,8 @@ import static java.util.Objects.requireNonNull;
  *
  * <p>数据库只保存 refresh token 的 SHA-256 哈希。刷新时通过行锁读取会话，返回不含
  * 令牌原文和哈希的不可变快照；所有 DATETIME 都在此处按 UTC 与 Instant 互转。
+ *
+ * @date 2026-10-25 16:18
  */
 @Repository
 public class UserSessionRepository {

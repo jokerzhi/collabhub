@@ -13,6 +13,8 @@ import java.util.Map;
  *
  * <p>这里刻意用 {@link JdbcTemplate} 而不是 JPA：M1 只是为了验证管道，
  * 引入 ORM 会把「到底哪一层出错」变模糊。业务模块的持久层方案留到 M2 再定。
+ *
+ * @date 2026-10-25 15:54
  */
 @Service
 public class SystemInfoService {

@@ -22,6 +22,8 @@ import static java.util.Objects.requireNonNull;
  * <p>事务覆盖空间与成员两次写入，避免出现“空间已建但创建者不是成员”的半成品。
  * slug 使用随机后缀，数据库唯一索引负责最终兜底；理论上的碰撞会返回 409，
  * 不采用“先 SELECT 再 INSERT”这种并发下不可靠的查重方式。
+ *
+ * @date 2026-12-18 15:23
  */
 @Service
 public class WorkspaceService {

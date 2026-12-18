@@ -4,6 +4,11 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * 空间 slug 生成规则的单元测试。覆盖英文可读前缀、中文回退和同名空间的随机后缀差异。
+ *
+ * @date 2026-12-18 15:23
+ */
 class WorkspaceSlugTest {
 
     @Test

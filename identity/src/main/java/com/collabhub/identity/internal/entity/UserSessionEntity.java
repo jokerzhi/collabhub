@@ -13,6 +13,8 @@ import java.time.LocalDateTime;
  * 存的是令牌的 SHA-256 哈希，不是原文 —— 库被拖走也换不出可用令牌。
  *
  * <p>字段含义与时间语义见 {@link UserAccountEntity} 的类注释。
+ *
+ * @date 2026-10-26 16:19
  */
 @TableName("user_session")
 public class UserSessionEntity {

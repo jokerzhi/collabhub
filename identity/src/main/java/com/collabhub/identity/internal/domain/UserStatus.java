@@ -12,6 +12,8 @@ package com.collabhub.identity.internal.domain;
  *   ACTIVE   --违规封禁-->  SUSPENDED
  *   ACTIVE   --用户注销-->  DELETED（软删除，冷静期后物理清理）
  * </pre>
+ *
+ * @date 2026-10-25 15:54
  */
 public enum UserStatus {
 

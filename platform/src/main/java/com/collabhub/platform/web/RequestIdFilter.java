@@ -19,6 +19,8 @@ import java.util.UUID;
  *
  * <p>和 traceId 的区别：traceId 描述「这一整条调用链」，requestId 描述「这一个 HTTP 请求」。
  * 排查问题时用户能看到的只有响应头里的 requestId。
+ *
+ * @date 2026-10-25 15:54
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)

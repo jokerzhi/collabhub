@@ -14,6 +14,8 @@ import java.time.LocalDateTime;
  *
  * <p>刷新时使用 SELECT ... FOR UPDATE 锁住当前令牌行，防止同一令牌被两个并发请求同时轮换。
  * 重放时的全量吊销由独立事务提交，不能被外层返回 401 的异常回滚。
+ *
+ * @date 2026-10-26 16:19
  */
 @Mapper
 public interface UserSessionMapper extends BaseMapper<UserSessionEntity> {

@@ -9,7 +9,11 @@ import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
-/** workspace_member 表的数据访问；所有查询都同时限制有效成员和有效空间。 */
+/**
+ * workspace_member 表的数据访问；所有查询都同时限制有效成员和有效空间。
+ *
+ * @date 2026-12-18 15:23
+ */
 @Mapper
 public interface WorkspaceMemberMapper extends BaseMapper<WorkspaceMemberEntity> {
 

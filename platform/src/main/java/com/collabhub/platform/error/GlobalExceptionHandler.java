@@ -25,6 +25,8 @@ import java.util.Map;
  * 都能直接消费。
  *
  * <p>每个错误都带上 traceId，用户报错时贴这个 ID 就能在日志里定位到具体请求。
+ *
+ * @date 2026-10-25 15:54
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {

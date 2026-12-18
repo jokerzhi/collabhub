@@ -26,6 +26,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  *
  * <p>注意：<b>这个 Bean 要一直保持单例</b>，因为编码串里记录了参数，
  * 验证时用同一套参数；将来调参数也能自动兼容旧密码（编码串自带版本和参数）。
+ *
+ * @date 2026-10-25 15:54
  */
 @Configuration
 public class PasswordEncoderConfig {

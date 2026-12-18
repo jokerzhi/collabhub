@@ -23,6 +23,8 @@ import static java.util.Objects.requireNonNull;
  *
  * <p>Controller 只负责参数校验、读取认证用户和拼接 201 Location；空间创建与成员写入
  * 都由 WorkspaceService 完成。未登录请求由 Spring Security 在进入本类之前拒绝。
+ *
+ * @date 2026-12-18 15:23
  */
 @RestController
 @RequestMapping("/api/v1/workspaces")

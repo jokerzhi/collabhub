@@ -18,6 +18,8 @@ import java.util.regex.Pattern;
  * </ul>
  * 不加"必须含大写 / 必须含符号"，因为那会逼用户写 <code>Password1!</code>，
  * 反而更容易被猜。
+ *
+ * @date 2026-10-25 15:54
  */
 public final class PasswordPolicy {
 

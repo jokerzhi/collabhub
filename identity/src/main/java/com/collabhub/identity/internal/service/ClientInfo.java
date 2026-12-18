@@ -10,6 +10,8 @@ package com.collabhub.identity.internal.service;
  * @param ipAddress 客户端 IP。可能来自 {@code X-Forwarded-For}，<b>仅用于展示和异常检测</b>，
  *                  绝不能用来做访问控制（这个头客户端可以随便伪造）
  * @param userAgent 原始 UA 串，用来在"设备管理"里显示成 "Chrome on Windows"
+ *
+ * @date 2026-10-25 16:18
  */
 public record ClientInfo(String ipAddress, String userAgent) {
 }

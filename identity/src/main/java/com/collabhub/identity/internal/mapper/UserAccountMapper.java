@@ -28,6 +28,8 @@ import java.time.LocalDateTime;
  * 每个模块自己声明自己的 Mapper，不会互相串。
  *
  * <p>不负责：业务规则、事务边界、Instant ↔ LocalDateTime 的转换（那些在 Repository）。
+ *
+ * @date 2026-10-26 16:19
  */
 @Mapper
 public interface UserAccountMapper extends BaseMapper<UserAccountEntity> {

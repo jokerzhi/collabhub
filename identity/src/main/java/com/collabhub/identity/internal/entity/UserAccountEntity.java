@@ -22,6 +22,8 @@ import java.time.LocalDateTime;
  *
  * <p>时间字段都是 {@link LocalDateTime} 且语义为 <b>UTC</b>：
  * 表里存的是不带时区的 DATETIME，Repository 层负责 Instant ↔ UTC LocalDateTime 的转换。
+ *
+ * @date 2026-10-26 16:19
  */
 @TableName("user_account")
 public class UserAccountEntity {

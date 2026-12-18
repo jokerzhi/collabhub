@@ -19,6 +19,8 @@ import org.springframework.security.config.Customizer;
  * <p>所有会话都由客户端持有 Bearer token，服务端不创建 HTTP Session，因此关闭 CSRF、
  * 表单登录和 Basic 登录。注册、登录、系统信息与健康检查保持公开，其余接口默认认证。
  * 后续新增公开接口时必须在这里显式列出，避免路径变化后意外放开业务数据。
+ *
+ * @date 2026-12-18 15:23
  */
 @Configuration
 @EnableWebSecurity

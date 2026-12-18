@@ -36,6 +36,8 @@ import java.net.URI;
  * 登录的本质是"创建一个会话"，登出是"删除一个会话"，
  * 用资源风格的路径，后面加 {@code DELETE /sessions/{id}} 吊销设备和
  * {@code GET /sessions} 查看登录设备都很自然。
+ *
+ * @date 2026-10-25 15:54
  */
 @RestController
 @RequestMapping("/api/v1/identity")

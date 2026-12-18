@@ -19,6 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * </ol>
  *
  * <p>它跑在 {@code mvn verify} 里，边界一旦破了就构建失败 —— 这是「架构不腐化」最便宜的手段。
+ *
+ * @date 2026-10-25 15:54
  */
 class ModularityTest {
 

@@ -15,6 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  *
  * <p>每个用例只验证一条规则，失败时一眼能看出是哪条规则破了 ——
  * 不要写"输入一堆、断言一堆"的测试，那样失败了还得再查一遍。
+ *
+ * @date 2026-10-25 16:18
  */
 class PasswordPolicyTest {
 

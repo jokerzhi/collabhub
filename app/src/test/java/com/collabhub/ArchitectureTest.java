@@ -16,6 +16,8 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
  *
  * <p>规则是<b>可执行的设计文档</b>：以后不管是我改、你改还是 AI 改，
  * 越界了这里就会报错。
+ *
+ * @date 2026-10-25 15:54
  */
 @AnalyzeClasses(packages = "com.collabhub", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {

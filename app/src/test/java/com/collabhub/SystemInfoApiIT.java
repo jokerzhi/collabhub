@@ -24,6 +24,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>用 {@code *IT} 命名，由 failsafe 在 {@code mvn verify} 阶段执行；
  * 单元测试（{@code *Test}）由 surefire 执行，两者分开跑。
+ *
+ * @date 2026-10-25 15:54
  */
 @Testcontainers
 @SpringBootTest(classes = CollabHubApplication.class,

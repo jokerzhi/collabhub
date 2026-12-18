@@ -25,6 +25,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>覆盖完整 HTTP 与 Spring Security 过滤器链，而不是只调用 Controller 方法：
  * 有效 access token 能读取当前用户，缺失或无效令牌都返回统一 RFC 9457 错误。
+ *
+ * @date 2026-12-18 15:23
  */
 @Testcontainers
 @SpringBootTest(classes = CollabHubApplication.class,

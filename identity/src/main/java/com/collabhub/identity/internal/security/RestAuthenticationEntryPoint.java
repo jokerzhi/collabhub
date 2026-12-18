@@ -18,6 +18,8 @@ import static java.util.Objects.requireNonNull;
  * <p>该入口只处理「需要登录但没有凭证」；显式携带错误令牌的情况由
  * BearerTokenAuthenticationFilter 以 INVALID_ACCESS_TOKEN 返回，便于前端区分
  * 从未登录和登录状态失效。
+ *
+ * @date 2026-12-18 15:23
  */
 @Component
 public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {

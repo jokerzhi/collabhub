@@ -26,6 +26,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 以及"数据库里存的是哈希而不是令牌原文"。
  *
  * <p>每个用例用独立邮箱，互不干扰；锁定类用例只影响它自己的账号。
+ *
+ * @date 2026-10-25 16:18
  */
 @Testcontainers
 @SpringBootTest(classes = CollabHubApplication.class,

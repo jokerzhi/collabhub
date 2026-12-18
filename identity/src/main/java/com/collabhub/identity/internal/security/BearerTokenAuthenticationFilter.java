@@ -34,6 +34,8 @@ import static java.util.Objects.requireNonNull;
  *
  * <p>认证异常通过 MVC 的 HandlerExceptionResolver 进入全局异常处理器，
  * 因此过滤器与 Controller 产生完全一致的 RFC 9457 错误响应。
+ *
+ * @date 2026-12-18 15:23
  */
 @Component
 public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {

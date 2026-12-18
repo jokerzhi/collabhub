@@ -23,6 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>每次刷新都产生新的 access/refresh token。旧 refresh token 被再次使用时，
  * 不仅旧会话失效，新会话也必须被吊销，阻止攻击者和合法客户端继续使用。
+ *
+ * @date 2026-12-18 15:53
  */
 @Testcontainers
 @SpringBootTest(classes = CollabHubApplication.class,

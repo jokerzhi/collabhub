@@ -26,6 +26,8 @@ import java.util.UUID;
  *
  * <p>不负责：refresh token（那是不透明随机串，见 {@link RefreshTokenFactory}）、
  * 会话存储、登录逻辑。
+ *
+ * @date 2026-10-25 16:18
  */
 @Component
 public class JwtTokenIssuer {

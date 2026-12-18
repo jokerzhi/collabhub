@@ -11,6 +11,8 @@ import java.time.LocalDateTime;
  *
  * <p>role 是用户在该空间内的角色，不使用全局角色。时间均为 UTC；deletedAt 非空表示
  * 已移出空间，恢复成员时应更新旧记录，避免唯一索引被重复插入撑爆。
+ *
+ * @date 2026-12-18 15:23
  */
 @TableName("workspace_member")
 public class WorkspaceMemberEntity {

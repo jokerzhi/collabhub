@@ -22,6 +22,8 @@ import static java.util.Objects.requireNonNull;
  *
  * <p>流程：校验密码规则 → 规范化邮箱 → 哈希密码 → 写账号 → 写凭证。
  * 整个过程在一个事务里：只要凭证没写成功，账号也会回滚，不会留下"有账号没密码"的脏数据。
+ *
+ * @date 2026-10-25 15:54
  */
 @Service
 public class RegistrationService {

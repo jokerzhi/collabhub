@@ -41,6 +41,8 @@ import static java.util.Objects.requireNonNull;
  * 计时侧信道是真实可用的攻击手段。
  *
  * <p>不负责：注册、令牌校验、会话吊销。
+ *
+ * @date 2026-10-25 16:18
  */
 @Service
 public class LoginService {

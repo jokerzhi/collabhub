@@ -14,6 +14,8 @@ import jakarta.validation.constraints.Size;
  * @param email       登录邮箱
  * @param displayName 展示名，2-32 字符
  * @param password    明文密码，只在这一层存在，落库前就会被哈希掉
+ *
+ * @date 2026-10-25 15:54
  */
 public record RegisterRequest(
 

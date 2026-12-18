@@ -14,6 +14,8 @@ import java.time.LocalDateTime;
  * 所以同一用户每种方式只能有一条 —— 改密码是 UPDATE，不是新增一行。
  *
  * <p>字段含义与时间语义见 {@link UserAccountEntity} 的类注释。
+ *
+ * @date 2026-10-26 16:19
  */
 @TableName("user_credential")
 public class UserCredentialEntity {

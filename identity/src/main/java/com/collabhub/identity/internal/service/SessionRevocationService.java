@@ -14,6 +14,8 @@ import static java.util.Objects.requireNonNull;
  *
  * <p>重放检测最终要向客户端抛异常，外层刷新事务因此会回滚。吊销必须使用 REQUIRES_NEW
  * 独立提交，否则“全部下线”只存在于日志里，数据库中的新会话仍然有效。
+ *
+ * @date 2026-12-18 15:53
  */
 @Service
 public class SessionRevocationService {

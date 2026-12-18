@@ -24,6 +24,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>验证四件事：正常路径、邮箱冲突、参数校验、密码哈希。
  * 每个用例用独立邮箱，互不干扰。
+ *
+ * @date 2026-10-25 15:54
  */
 @Testcontainers
 @SpringBootTest(classes = CollabHubApplication.class,

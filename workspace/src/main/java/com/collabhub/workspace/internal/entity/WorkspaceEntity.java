@@ -12,6 +12,8 @@ import java.time.LocalDateTime;
  *
  * <p>字段语义与数据库一一对应，时间均为 UTC。对外响应使用不可变的 WorkspaceView，
  * 实体不离开 internal 包，避免 MyBatis 类型泄漏到 Service 或其他模块。
+ *
+ * @date 2026-12-18 15:23
  */
 @TableName("workspace")
 public class WorkspaceEntity {

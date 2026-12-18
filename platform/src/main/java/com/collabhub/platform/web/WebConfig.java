@@ -9,6 +9,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * Web 层通用配置。
  *
  * <p>CORS 只放开本地前端开发端口，生产环境走同源或网关，不在这里加域名。
+ *
+ * @date 2026-10-25 15:54
  */
 @Configuration
 public class WebConfig implements WebMvcConfigurer {

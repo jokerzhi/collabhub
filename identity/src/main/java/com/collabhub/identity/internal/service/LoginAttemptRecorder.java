@@ -26,6 +26,8 @@ import java.time.Instant;
  * 但"失败次数必须可靠"比这点代价重要得多。
  *
  * <p>不负责：判断凭证是否正确、抛出业务异常 —— 那些在 {@link LoginService}。
+ *
+ * @date 2026-10-25 16:18
  */
 @Service
 public class LoginAttemptRecorder {

@@ -21,6 +21,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>用 {@link SpringBootTest.WebEnvironment#NONE}，不启动 Tomcat —— 这里只关心数据库，
  * 起 Web 容器纯属浪费 3 秒。
+ *
+ * @date 2026-10-25 15:54
  */
 @Testcontainers
 @SpringBootTest(classes = CollabHubApplication.class,

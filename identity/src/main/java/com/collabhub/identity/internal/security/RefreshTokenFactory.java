@@ -24,6 +24,8 @@ import java.util.HexFormat;
  * 不存在"弱口令"问题，不需要加盐和慢哈希，SHA-256 足够且更快。
  *
  * <p>不负责：把令牌存进数据库（那是 Repository 的事）、判断是否过期。
+ *
+ * @date 2026-10-25 16:18
  */
 @Component
 public class RefreshTokenFactory {

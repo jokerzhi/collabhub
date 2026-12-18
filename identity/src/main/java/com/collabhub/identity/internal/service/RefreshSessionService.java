@@ -27,6 +27,8 @@ import static java.util.Objects.requireNonNull;
  *
  * <p>正常轮换在同一事务中插入新会话并标记旧会话；重放时由 SessionRevocationService
  * 用独立事务提交全量吊销。日志只记录用户 ID，不记录令牌原文或哈希。
+ *
+ * @date 2026-12-18 15:53
  */
 @Service
 public class RefreshSessionService {

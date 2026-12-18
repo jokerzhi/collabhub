@@ -99,6 +99,7 @@ com.collabhub
 | 日志 | `private static final Logger log = LoggerFactory.getLogger(X.class);`，参数化 `log.info("id={}", id)` |
 | 异常 | 业务失败抛 `BusinessException(status, code, message)`；程序错误直接抛，交给全局处理器 |
 | 注释 | 中文，**详细到只看注释就能看懂**。见下方「注释标准」 |
+| 创建日期 | 每个新建顶层 class / interface / record / enum 的类级 JavaDoc 必须包含 `@date yyyy-MM-dd HH:mm`，使用本地时间并精确到分钟。已有类型优先从 Git 首次提交确认；无法确认就不猜、不添加 |
 
 ---
 

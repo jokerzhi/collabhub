@@ -10,6 +10,8 @@ import java.util.Optional;
  *
  * <p>虚拟线程同样适用：每个请求在自己的虚拟线程中执行。WorkspaceContextFilter 必须在
  * finally 中清理，避免线程池或容器线程复用时把旧空间泄漏给下一个请求。
+ *
+ * @date 2026-12-18 15:37
  */
 public final class WorkspaceContextHolder {
 

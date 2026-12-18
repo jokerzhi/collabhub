@@ -11,6 +11,8 @@ import java.time.Instant;
  * @param status     ACTIVE / ARCHIVED / DELETED
  * @param role       当前调用者在该空间中的角色，创建时固定为 OWNER
  * @param createdAt 创建时间，数据库中按 UTC 存储
+ *
+ * @date 2026-12-18 15:23
  */
 public record WorkspaceView(
         Long id,

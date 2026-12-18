@@ -10,6 +10,8 @@ import org.springframework.http.HttpStatus;
  *
  * <p>不要用这个异常表达程序错误（空指针、数据库连接失败之类），
  * 那些应该走 500 并由监控告警。
+ *
+ * @date 2026-10-25 15:54
  */
 public class BusinessException extends RuntimeException {
 

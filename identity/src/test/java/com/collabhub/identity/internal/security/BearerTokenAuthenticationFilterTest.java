@@ -20,6 +20,12 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * Bearer 认证过滤器的单元测试。使用真实 JWT 和轻量持久层假实现，
+ * 覆盖匿名请求、有效令牌、无效令牌、用户已删除及上下文清理。
+ *
+ * @date 2026-12-18 15:23
+ */
 class BearerTokenAuthenticationFilterTest {
 
     private static final String SECRET = "test-only-secret-0123456789abcdef0123456789abcdef";

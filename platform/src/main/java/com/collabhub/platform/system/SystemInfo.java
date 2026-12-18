@@ -15,6 +15,8 @@ import java.util.Map;
  * @param schemaVersion 当前已执行的最高 Flyway 版本
  * @param settings      全局配置项
  * @param traceId       本次请求的链路 ID（没有启用追踪时为 null）
+ *
+ * @date 2026-10-25 15:54
  */
 public record SystemInfo(
         String application,

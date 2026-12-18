@@ -38,6 +38,8 @@ import java.util.Optional;
  * 所以每条查询都要自己带 {@code deleted_at IS NULL}。这是本项目最容易漏的地方，写新查询时务必检查。
  *
  * <p>不负责：密码哈希与校验、令牌签发、业务规则判断。
+ *
+ * @date 2026-10-25 15:54
  */
 @Repository
 public class UserAccountRepository {

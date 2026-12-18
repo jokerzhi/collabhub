@@ -9,6 +9,8 @@ import java.time.Instant;
  * 不允许互相依赖。它只承载公开的用户字段，不包含密码哈希、令牌或其他安全机密。
  *
  * <p>该对象由 identity 模块的认证过滤器创建；其他模块只读取，不负责解析或签发令牌。
+ *
+ * @date 2026-12-18 15:23
  */
 public record CurrentUser(
         long id,

@@ -20,6 +20,8 @@ import static java.util.Objects.requireNonNull;
  *
  * <p>一次创建必须同时写空间根记录和 OWNER 成员记录；调用方 Service 用事务包住这两个写入。
  * MyBatis 实体、主键回填和 UTC 时间转换都留在本类，不向 Service 暴露框架类型。
+ *
+ * @date 2026-12-18 15:23
  */
 @Repository
 public class WorkspaceRepository implements WorkspaceMembershipReader {

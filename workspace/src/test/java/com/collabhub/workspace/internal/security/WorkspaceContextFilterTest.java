@@ -23,6 +23,12 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * 空间上下文过滤器的单元测试。覆盖成员校验、请求头缺失或非法、
+ * 跨空间访问以及请求结束后的 ThreadLocal 清理。
+ *
+ * @date 2026-12-18 15:37
+ */
 class WorkspaceContextFilterTest {
 
     private static final CurrentUser USER =

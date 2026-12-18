@@ -12,6 +12,8 @@ import org.apache.ibatis.annotations.Mapper;
  *
  * <p>唯一约束 {@code uk_user_credential_user_type (user_id, credential_type)} 在数据库层
  * 保证"一个用户每种登录方式只有一条"，所以这里不需要先查后插。
+ *
+ * @date 2026-10-26 16:19
  */
 @Mapper
 public interface UserCredentialMapper extends BaseMapper<UserCredentialEntity> {

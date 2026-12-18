@@ -17,6 +17,8 @@ package com.collabhub.identity.api;
  * @param tokenType    固定 "Bearer"，方便前端直接拼 Authorization 头
  * @param expiresIn    accessToken 有效期（秒）
  * @param user         登录的用户信息（不含任何凭证）
+ *
+ * @date 2026-10-25 16:18
  */
 public record LoginResponse(
         String accessToken,

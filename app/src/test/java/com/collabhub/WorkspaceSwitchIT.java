@@ -27,6 +27,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>客户端保存当前空间 ID，并在请求中携带 X-Workspace-Id；服务端只根据数据库中的
  * 有效成员关系建立上下文，非成员得到 404，不能通过猜测 ID 探测其他空间。
+ *
+ * @date 2026-12-18 15:23
  */
 @Testcontainers
 @SpringBootTest(classes = CollabHubApplication.class,

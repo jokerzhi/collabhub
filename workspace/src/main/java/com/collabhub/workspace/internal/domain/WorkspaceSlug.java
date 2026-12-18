@@ -10,6 +10,8 @@ import java.util.regex.Pattern;
  * <p>名称只用于生成可读前缀，唯一性由 12 位随机十六进制后缀和数据库唯一索引共同保证。
  * 中文等非 ASCII 名称会退化为 {@code workspace} 前缀，避免生成空 slug 或把中文编码
  * 细节带进未来路由。后缀由调用方每次重新生成，不能根据名称推导已有空间。
+ *
+ * @date 2026-12-18 15:23
  */
 public final class WorkspaceSlug {
 

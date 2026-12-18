@@ -15,6 +15,8 @@ import java.time.Instant;
  * @param displayName 展示名
  * @param status      账号状态，注册后是 PENDING（待邮箱验证）
  * @param createdAt   创建时间
+ *
+ * @date 2026-10-25 15:54
  */
 public record UserView(
         Long id,
