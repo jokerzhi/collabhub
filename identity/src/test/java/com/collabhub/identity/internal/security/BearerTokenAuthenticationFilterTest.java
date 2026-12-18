@@ -1,0 +1,126 @@
+package com.collabhub.identity.internal.security;
+
+import com.collabhub.identity.api.UserView;
+import com.collabhub.identity.internal.repository.UserAccountRepository;
+import com.collabhub.platform.error.BusinessException;
+import com.collabhub.platform.security.CurrentUser;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.mock.web.MockFilterChain;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.servlet.HandlerExceptionResolver;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class BearerTokenAuthenticationFilterTest {
+
+    private static final String SECRET = "test-only-secret-0123456789abcdef0123456789abcdef";
+
+    private final JwtTokenIssuer tokens = new JwtTokenIssuer(SECRET, "collabhub-test", Duration.ofMinutes(15));
+    private final FakeAccountRepository accounts = new FakeAccountRepository();
+    private final AtomicReference<Exception> resolvedException = new AtomicReference<>();
+    private final HandlerExceptionResolver exceptionResolver = (request, response, handler, ex) -> {
+        resolvedException.set(ex);
+        return null;
+    };
+    private final BearerTokenAuthenticationFilter filter =
+            new BearerTokenAuthenticationFilter(tokens, accounts, exceptionResolver);
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void authenticatesCurrentUserWithValidAccessToken() throws Exception {
+        UserView user = new UserView(7L, "user@example.com", "测试用户", "PENDING", Instant.now());
+        accounts.user = Optional.of(user);
+        String token = tokens.issue(7L, Instant.now()).token();
+        MockHttpServletRequest request = requestWithHeader("Bearer " + token);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(chain.getRequest()).isNotNull();
+        assertThat(SecurityContextHolder.getContext().getAuthentication().getPrincipal())
+                .isEqualTo(new CurrentUser(user.id(), user.email(), user.displayName(), user.status(), user.createdAt()));
+        assertThat(SecurityContextHolder.getContext().getAuthentication().isAuthenticated()).isTrue();
+    }
+
+    @Test
+    void continuesWithoutAuthenticationWhenAuthorizationHeaderIsMissing() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(chain.getRequest()).isNotNull();
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        assertThat(accounts.lookupCount).isZero();
+    }
+
+    @Test
+    void resolvesInvalidTokenAsUnauthorizedAndStopsTheChain() throws Exception {
+        MockHttpServletRequest request = requestWithHeader("Bearer bad-token");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(chain.getRequest()).isNull();
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        assertThat(resolvedException.get())
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getCode())
+                .isEqualTo("INVALID_ACCESS_TOKEN");
+    }
+
+    @Test
+    void rejectsTokenWhenUserNoLongerExists() throws Exception {
+        String token = tokens.issue(8L, Instant.now()).token();
+        MockHttpServletRequest request = requestWithHeader("Bearer " + token);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(chain.getRequest()).isNull();
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        assertThat(accounts.lookupCount).isEqualTo(1);
+        assertThat(resolvedException.get())
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getCode())
+                .isEqualTo("INVALID_ACCESS_TOKEN");
+    }
+
+    private static MockHttpServletRequest requestWithHeader(String value) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader(HttpHeaders.AUTHORIZATION, value);
+        return request;
+    }
+
+    private static final class FakeAccountRepository extends UserAccountRepository {
+        private Optional<UserView> user = Optional.empty();
+        private int lookupCount;
+
+        private FakeAccountRepository() {
+            super(null, null);
+        }
+
+        @Override
+        public Optional<UserView> findViewById(long id) {
+            lookupCount++;
+            return user;
+        }
+    }
+}

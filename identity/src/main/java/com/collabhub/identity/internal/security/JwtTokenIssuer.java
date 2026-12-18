@@ -85,7 +85,7 @@ public class JwtTokenIssuer {
     /**
      * 校验并解析令牌。
      *
-     * <p>校验内容：签名、是否过期、issuer 是否为本系统。
+     * <p>校验内容：签名、是否过期、issuer 是否为本系统、类型是否为 access。
      * 校验失败会抛 {@link io.jsonwebtoken.JwtException} 的子类，调用方统一转成 401。
      *
      * @param token 待校验的令牌
@@ -96,6 +96,7 @@ public class JwtTokenIssuer {
         String subject = Jwts.parser()
                 .verifyWith(signingKey)
                 .requireIssuer(issuer)
+                .require("typ", "access")
                 .build()
                 .parseSignedClaims(token)
                 .getPayload()

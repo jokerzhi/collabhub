@@ -7,10 +7,13 @@ import com.collabhub.identity.api.UserView;
 import com.collabhub.identity.internal.service.ClientInfo;
 import com.collabhub.identity.internal.service.LoginService;
 import com.collabhub.identity.internal.service.RegistrationService;
+import com.collabhub.platform.security.CurrentUser;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.StringUtils;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -80,6 +83,21 @@ public class IdentityController {
                                                HttpServletRequest http) {
         ClientInfo client = new ClientInfo(clientIp(http), http.getHeader("User-Agent"));
         return ResponseEntity.ok(loginService.login(request, client));
+    }
+
+    /**
+     * 读取当前 access token 对应的用户。
+     *
+     * <p>用户对象由 BearerTokenAuthenticationFilter 在每次请求时从数据库重新加载，
+     * 因此注销或封禁会立即生效。Controller 不解析令牌，也不直接访问 Repository。
+     *
+     * @param currentUser 已通过认证的用户；未认证请求由安全过滤器链直接返回 401
+     * @return 不含密码哈希等内部字段的用户视图
+     */
+    @GetMapping("/users/me")
+    public ResponseEntity<UserView> currentUser(@AuthenticationPrincipal CurrentUser currentUser) {
+        return ResponseEntity.ok(new UserView(currentUser.id(), currentUser.email(),
+                currentUser.displayName(), currentUser.status(), currentUser.createdAt()));
     }
 
     /**

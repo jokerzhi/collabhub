@@ -1,6 +1,7 @@
 package com.collabhub.identity.internal.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.collabhub.identity.api.UserView;
 import com.collabhub.identity.internal.domain.UserStatus;
 import com.collabhub.identity.internal.entity.UserAccountEntity;
 import com.collabhub.identity.internal.entity.UserCredentialEntity;
@@ -97,6 +98,25 @@ public class UserAccountRepository {
                         .isNull(UserAccountEntity::getDeletedAt));
 
         return entity == null ? null : entity.getId();
+    }
+
+    /**
+     * 按用户 ID 读取认证所需的公开用户视图。
+     *
+     * <p>每次请求都重新查库，而不是把昵称和状态永久塞进 JWT：用户被注销、封禁或改名后，
+     * 尚未过期的 access token 也必须立即使用最新状态。
+     */
+    public Optional<UserView> findViewById(long id) {
+        UserAccountEntity entity = accountMapper.selectOne(
+                new LambdaQueryWrapper<UserAccountEntity>()
+                        .select(UserAccountEntity::getId, UserAccountEntity::getEmail,
+                                UserAccountEntity::getDisplayName, UserAccountEntity::getStatus,
+                                UserAccountEntity::getCreatedAt)
+                        .eq(UserAccountEntity::getId, id)
+                        .isNull(UserAccountEntity::getDeletedAt));
+
+        return Optional.ofNullable(entity).map(e -> new UserView(
+                e.getId(), e.getEmail(), e.getDisplayName(), e.getStatus(), instant(e.getCreatedAt())));
     }
 
     /**

@@ -35,10 +35,10 @@
       <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
     </dependency>
 
-    <!-- 只要加密能力，不引入整个 Security（过滤器链等到登录那一步再上） -->
+    <!-- M2-4：无状态 Bearer 认证过滤器链，同时包含密码哈希所需的 spring-security-crypto -->
     <dependency>
-      <groupId>org.springframework.security</groupId>
-      <artifactId>spring-security-crypto</artifactId>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security</artifactId>
     </dependency>
     <!-- Argon2PasswordEncoder 的底层实现 -->
     <dependency>
