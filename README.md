@@ -1,131 +1,135 @@
 # CollabHub
 
-一个支持多人实时协作的文档与知识空间。个人项目，目标是**把一整套 Java 服务端技术栈在真实业务里跑通**，而不是做一个 CRUD 演示。
+一个支持多人实时协作的文档与知识空间。个人项目，目标是把一整套 Java 服务端技术栈落到真实业务里，而不是做一个 CRUD 演示。
 
-> 需求范围见 [docs/requirements.md](docs/requirements.md)，环境基线见 [docs/environment.md](docs/environment.md)，
-> 架构决策见 [docs/adr](docs/adr/)，测试怎么写见 [docs/testing.md](docs/testing.md)，
-> 遇到问题先查 [docs/troubleshooting.md](docs/troubleshooting.md)。
+> 需求见 [docs/requirements.md](docs/requirements.md)，环境见 [docs/environment.md](docs/environment.md)，
+> 架构决策见 [docs/adr](docs/adr/)，测试见 [docs/testing.md](docs/testing.md)，排障见 [docs/troubleshooting.md](docs/troubleshooting.md)。
+
+## 当前进度
+
+**M1 地基已完成，M2 MVP 开发中。**
+
+- ✅ M2-1：用户、凭证、会话表迁移（V1001）
+- ✅ M2-2：邮箱注册，Argon2id 密码哈希
+- ✅ M2-3：登录、JWT 双令牌、连续失败锁定
+- ✅ M2-4：Spring Security 认证过滤器、当前用户接口
+- ✅ M2-5：创建工作空间，唯一 slug，创建者自动成为 OWNER（V2001）
+- ⏳ 后续：空间成员与数据隔离、项目管理、文档、附件和审计
+- 前端 Vue 3 从 M3 开始；M2 只交付 API
 
 ## 技术栈
 
-| 领域 | 选型 | 为什么 |
+| 领域 | 选型 | 说明 |
 |---|---|---|
-| 语言 | JDK 25 LTS | 虚拟线程：IO 密集型场景不再纠结线程池 |
+| 语言 | JDK 25 LTS | 虚拟线程承载 IO 密集型请求 |
 | 框架 | Spring Boot 3.5 | 生态成熟 |
-| 架构 | 模块化单体 + **Spring Modulith** | 边界可执行，不是一个 jar 里的大泥球 |
-| 主库 | MySQL 8.0 | 本机已有；中文检索用 ngram 全文索引顶到第二阶段 |
-| 迁移 | Flyway | 表结构变更全部可追溯 |
-| 缓存 | Redis 7 | 会话、限流、缓存、分布式锁 |
-| 消息 | RabbitMQ 4 | 事件驱动、延迟队列、死信 |
-| 存储 | MinIO | S3 协议，附件与头像 |
-| 搜索 | MySQL ngram → OpenSearch | 有数据支撑再升级 |
-| 向量 | Qdrant（按需） | 语义检索 |
-| 前端 | Vue 3 + TS + Vite | M3 开始（M2 只做 API，先定接口形状） |
-| 测试 | JUnit 5 + **Testcontainers** + **ArchUnit** | 集成测试连真库；架构规则也能断言 |
+| 架构 | 模块化单体 + Spring Modulith + ArchUnit | 一个部署单元，模块边界可执行 |
+| 主库 | MySQL 8.0 | 当前使用本机 Windows 服务 |
+| 持久层 | MyBatis-Plus | 见 ADR-0005 |
+| 迁移 | Flyway | 所有表结构变更可追溯 |
+| 认证 | Spring Security + JJWT + Argon2id | 无状态 Bearer access token |
+| 错误 | RFC 9457 ProblemDetail | 见 ADR-0004 |
+| 前端 | Vue 3 + TypeScript + Vite | M3 开始 |
+| 测试 | JUnit 5 + Testcontainers + ArchUnit | 集成测试连真实 MySQL，架构规则可断言 |
+| 后续按需 | Redis、RabbitMQ、MinIO、OpenSearch、Qdrant | 等业务阶段需要时再引入 |
 
 ## 目录结构
 
-```
+```text
 collabhub/
-├── platform/     技术底座：错误模型、请求上下文、可观测性、系统自检
-├── identity/     身份与账号（M2）
-├── workspace/    工作空间与项目（M2）
-├── document/     文档、评论、实时协同（M2-M3）
-├── app/          唯一部署单元：启动类、配置、集成测试
-├── infra/        docker compose（Redis / RabbitMQ / MinIO / Mailpit）
-└── docs/         需求、环境基线、ADR
+├── platform/     技术底座：错误模型、CurrentUser、请求上下文、可观测性
+├── identity/     注册登录、JWT、认证过滤器、会话
+├── workspace/    工作空间、成员、角色、项目
+├── document/     文档、评论、实时协同
+├── app/          唯一部署单元：启动类、环境配置、集成测试
+├── infra/        建库脚本和后续中间件配置
+└── docs/         需求、环境、ADR、测试和排障文档
 ```
 
-**依赖方向是单向的**：`app → 业务模块 → platform`。业务模块之间不允许互相依赖，
-由 Spring Modulith 和 ArchUnit 在构建期强制检查。
+依赖方向是 `app → 业务模块 → platform`。业务模块之间不直接依赖，跨模块能力通过公开接口或 platform 的共享上下文完成。
 
 ## 快速开始
 
-### 0. 前置条件
+### 1. 准备环境
 
-- JDK 25、Maven（用仓库自带的 `mvnw`，无需本机安装）
-- Docker Desktop（跑中间件）
-- MySQL 8 本机服务，且已执行过 `infra/mysql/01-init.sql`（建库 + 应用账号）
+- JDK 25
+- MySQL 8，已创建 `collabhub` 数据库和应用账号
+- Maven 无需单独安装，使用仓库自带的 `mvnw`
 
-### 1. 起中间件
+本机已安装到 `D:\工具`，MySQL 服务名为 `CollabHubMySQL8`。详细路径和配置见 [环境基线](docs/environment.md)。
+
+### 2. 运行无 Docker 测试
 
 ```powershell
-cd infra
-copy .env.example .env      # 只需一次
-docker compose up -d
-docker compose ps           # 四个服务应全是 healthy
+.\mvnw.cmd test
 ```
 
-### 2. 构建并跑测试
+该命令执行单元测试、Spring Modulith 模块边界和 ArchUnit 架构规则。`verify` 还会执行 Testcontainers 集成测试，需要 Docker；当前本地开发不依赖 Docker，集成测试由 GitHub CI 执行。
+
+### 3. 打包并启动
 
 ```powershell
-.\mvnw.cmd verify
-```
-
-会执行：编译 → 单元测试（Modulith 边界 + ArchUnit 规则）→ 集成测试（Testcontainers 起一个 MySQL，跑 Flyway，发真实 HTTP 请求）。
-
-### 3. 启动应用
-
-```powershell
-.\mvnw.cmd -pl app spring-boot:run
-```
-
-或者用打包好的可执行 jar：
-
-```powershell
-.\mvnw.cmd package
+.\mvnw.cmd package -DskipTests
 java -jar app\target\app-0.1.0-SNAPSHOT-exec.jar
 ```
+
+多模块首次运行时先完成完整 `package`，让各模块参与同一个 Reactor 构建。不要只构建 `app` 而缺少兄弟模块。
 
 ### 4. 验证
 
 ```powershell
-curl http://localhost:8080/api/v1/system/info
 curl http://localhost:8080/actuator/health
+curl http://localhost:8080/api/v1/system/info
 ```
 
-`/api/v1/system/info` 应返回类似：
+系统信息中的 `javaVersion` 应以 `25` 开头，`database` 为 `8.0.x`，当前 `schemaVersion` 为 `2001`。响应包含 `traceId` 说明链路追踪在工作。
 
-```json
-{
-  "application": "collabhub",
-  "version": "0.1.0-SNAPSHOT",
-  "javaVersion": "25.0.4.1",
-  "database": "8.0.35",
-  "schemaVersion": "1",
-  "settings": { "app.timezone": "Asia/Shanghai" },
-  "traceId": "dc2828512aa43c64f22bed7ac5ff6f58"
-}
-```
+### 5. 在 IDEA 中运行
 
-看到 `schemaVersion: "1"` 说明 Flyway 迁移成功；有 `traceId` 说明链路追踪在工作。
+打开项目根目录，等待 Maven 导入完成，然后运行仓库自带的 [`.run/CollabHub.run.xml`](.run/CollabHub.run.xml)。
 
-### 5. 在 IDEA 里跑
+- Project SDK 选择已注册的 Temurin JDK 25
+- IDEA 使用其兼容的 Maven 导入机制；命令行使用 Maven Wrapper
+- 如果 8080 已被 JAR 实例占用，先停止该实例再运行 IDEA 配置
 
-直接打开项目根目录，等右下角 Maven 导入完成，然后按绿色三角运行（项目里已经带好
-[`.run/CollabHub.run.xml`](.run/CollabHub.run.xml) 运行配置）。
+## 配置环境
 
-**一个必须注意的设置**：IDEA 的 Maven home 要用 **Bundled (Maven 3.9.x)**，
-不能用本机的 3.10.0。IDEA 2025.3 的 Maven 适配层只支持到 3.9.x，配成 3.10 会在导入时
-报 `No implementation for ArtifactHandlerManager`，结果是模块挂载 **0 个依赖库**、
-满屏 `找不到符号`。命令行用 3.10 完全没问题，两边互不影响。
+| 环境 | 文件 | 说明 |
+|---|---|---|
+| 开发 | `application-dev.yml` | 默认环境，保留开发 SQL 和 DEBUG 日志 |
+| 测试 | `application-test.yml` | 测试资源固定激活，降低追踪采样 |
+| 生产 | `application-prod.yml` | 强制外部传入数据库、JWT 和 CORS 配置 |
+
+通过 `SPRING_PROFILES_ACTIVE` 切换环境。生产必须显式设置为 `prod`，并提供 `DB_URL`、`DB_USER`、`DB_PASSWORD`、`JWT_SECRET`、`APP_CORS_ALLOWED_ORIGINS`。真实密钥不得提交到 Git。
+
+## 已实现 API
+
+| 方法 | URL | 认证 | 说明 |
+|---|---|---|---|
+| POST | `/api/v1/identity/users` | 公开 | 注册，201 |
+| POST | `/api/v1/identity/sessions` | 公开 | 登录，200 + 双令牌 |
+| GET | `/api/v1/identity/users/me` | Bearer | 当前用户，200 |
+| POST | `/api/v1/workspaces` | Bearer | 创建工作空间，201，创建者为 OWNER |
+| GET | `/api/v1/system/info` | 公开 | 应用、Java、数据库和迁移版本 |
+| GET | `/actuator/health` | 公开 | 健康检查 |
+
+错误统一使用 `application/problem+json`，包含稳定 `code`、用户可读 `detail` 和排障用 `traceId`。分页、接口契约和小步交付规则见 [AGENTS.md](AGENTS.md)。
 
 ## 常用命令
 
 | 命令 | 作用 |
 |---|---|
-| `.\mvnw.cmd verify` | 全量构建 + 单元测试 + 集成测试（CI 跑的就是它） |
-| `.\mvnw.cmd test` | 只跑单元测试（快，不起容器） |
-| `.\mvnw.cmd -pl app spring-boot:run` | 本地启动 |
-| `.\mvnw.cmd package` | 打包出 `app/target/*-exec.jar` |
-| `docker compose up -d` | 起中间件（在 `infra` 下） |
-| `docker compose --profile vector up -d` | 额外起 Qdrant |
+| `.\mvnw.cmd test` | 无 Docker 单元与架构测试 |
+| `.\mvnw.cmd verify` | 全量构建与 Testcontainers 集成测试 |
+| `.\mvnw.cmd package -DskipTests` | 打包可执行 JAR |
+| `java -jar app\target\app-0.1.0-SNAPSHOT-exec.jar` | 启动应用 |
+| `Get-Service CollabHubMySQL8` | 查看本机 MySQL 服务 |
 
 ## 约定
 
-- **模块边界**：跨模块调用只能走对方暴露的 `*Api` 接口，不许直接 import 对方的 `internal` 包。
-- **数据库迁移**：每个模块自带 `db/migration`，版本号按号段分配（见 [ADR-0003](docs/adr/0003-flyway-version-blocks-per-module.md)）。已执行的脚本永不修改。
-- **错误响应**：统一 RFC 9457 `application/problem+json`（见 [ADR-0004](docs/adr/0004-problem-detail-for-errors.md)）。
-- **提交信息**：`feat(DOC-004): 文档版本历史`，引用需求编号。
-
-给 AI 助手看的详细约定在 [AGENTS.md](AGENTS.md)。
+- **模块边界**：跨模块调用走公开接口，禁止访问其他模块的 `internal` 包。
+- **数据库迁移**：每个模块自带 `db/migration`，版本按号段分配；已执行脚本永不修改。
+- **接口契约**：先明确 URL、参数、响应、状态码、错误码，再开发前后端。
+- **错误响应**：统一 RFC 9457，不自造 `Result<T>` 或错误信封。
+- **分页**：统一 `page / size / total / records`。
+- **提交与同步**：提交信息引用需求编号；每次修改完成后同步文档、验证、提交并推送。

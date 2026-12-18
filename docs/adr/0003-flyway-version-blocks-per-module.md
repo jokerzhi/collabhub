@@ -40,8 +40,8 @@ Flyway 的版本号是**全局唯一**的，`V1`、`V2`、`V3` 一旦被某个�
 | 模块 | 号段 | 当前最高 |
 |---|---|---|
 | platform | V0001 – V0999 | V1 |
-| identity | V1001 – V1999 | — |
-| workspace | V2001 – V2999 | — |
+| identity | V1001 – V1999 | V1001 |
+| workspace | V2001 – V2999 | V2001 |
 | document | V3001 – V3999 | — |
 | file | V4001 – V4999 | — |
 | notification | V5001 – V5999 | — |

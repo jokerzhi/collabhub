@@ -15,8 +15,9 @@
 - ✅ M2-1：`identity` 的 `V1001` 迁移（`user_account` / `user_credential` / `user_session`）
 - ✅ M2-2：注册接口 `POST /api/v1/identity/users`（Argon2id + 邮箱唯一）
 - ✅ M2-3：登录 `POST /api/v1/identity/sessions`（JWT 双令牌 + 失败锁定）
-- ⏳ M2-4：受保护接口 + 认证过滤器（用 accessToken 识别用户）
-- `workspace` / `document` 仍只有包声明，没有业务代码
+- ✅ M2-4：受保护接口 + 认证过滤器（Spring Security；`GET /api/v1/identity/users/me` 用 accessToken 识别用户）
+- ✅ M2-5：创建工作空间（`V2001`；`POST /api/v1/workspaces`；唯一 slug + 创建者自动成为 OWNER）
+- `document` 仍只有包声明，没有业务代码
 
 ---
 
@@ -31,10 +32,11 @@
 ## 常用命令
 
 ```powershell
-.\mvnw.cmd verify                              # 全量构建 + 单元测试 + 集成测试
-.\mvnw.cmd test                                # 只跑单元测试（秒级）
-.\mvnw.cmd -pl app spring-boot:run             # 本地启动
-cd infra; docker compose up -d                 # 中间件
+.\mvnw.cmd test                                # 无 Docker：单元测试 + 架构测试
+.\mvnw.cmd verify                              # CI：额外执行 Testcontainers 集成测试
+.\mvnw.cmd package -DskipTests                 # 完整 Reactor 打包
+java -jar app\target\app-0.1.0-SNAPSHOT-exec.jar  # 本地启动
+Get-Service CollabHubMySQL8                    # 查看本机 MySQL 服务
 ```
 
 改完任何代码，**至少跑一次 `.\mvnw.cmd test`**。边界测试挂在里面。
@@ -95,6 +97,63 @@ com.collabhub
 | 日志 | `private static final Logger log = LoggerFactory.getLogger(X.class);`，参数化 `log.info("id={}", id)` |
 | 异常 | 业务失败抛 `BusinessException(status, code, message)`；程序错误直接抛，交给全局处理器 |
 | 注释 | 中文，**详细到只看注释就能看懂**。见下方「注释标准」 |
+
+---
+
+## 接口、分页与环境约定
+
+### 接口契约先行
+
+写前后端代码之前，先根据需求编号确定接口契约。至少写清：
+
+- HTTP 方法、完整 URL、路径参数、查询参数和请求体字段
+- 字段类型、是否必填、长度/取值范围、是否可为 `null`
+- 成功状态码、响应字段、认证要求、所属 `workspace_id` 上下文
+- 每种预期失败对应的 HTTP 状态码和稳定错误码
+
+契约写在需求说明、接口设计记录或 `.http` 验收文件中。前后端都按同一份契约开发；
+需要改字段或语义时先改契约并评估调用方影响，不能只改一端。
+
+### 响应与异常
+
+- 成功响应直接返回 DTO / record，**不增加 `Result<T>` 或 `{code, message, data}` 信封**
+- 错误统一使用 ADR-0004 的 RFC 9457 `application/problem+json`
+- `status` 与 HTTP 状态码一致；`title` / `code` 是稳定机器标识；`detail` 是面向用户的中文说明
+- 字段校验错误放 `errors`；排障标识放 `traceId`；不要暴露堆栈、SQL、密钥或账号是否存在
+- 业务失败抛 `BusinessException(status, code, message)`；Controller、过滤器和认证入口都复用全局异常处理器
+
+### 分页
+
+所有分页列表统一返回以下结构，不再按模块发明 `list`、`rows`、`current` 等同义字段：
+
+```json
+{
+  "page": 1,
+  "size": 20,
+  "total": 135,
+  "records": []
+}
+```
+
+- `page` 从 **1** 开始，默认 `1`；`size` 默认 `20`，最大 `100`
+- `total` 是符合条件的总记录数；`records` 是当前页数据，没有数据时返回 `[]`，不返回 `null`
+- 查询必须有稳定排序，并尽可能用唯一 `id` 作为最后排序条件，避免翻页时重复或漏数据
+- 非法分页参数返回 `400 VALIDATION_FAILED`；超出末页时正常返回空 `records`
+- 第一个分页接口出现时再启用 MyBatis-Plus `PaginationInnerInterceptor`，并补总数、空页和边界测试
+
+### 配置环境与密钥
+
+| 环境 | 配置 | 用途 |
+|---|---|---|
+| 公共 | `application.yml` | 所有环境一致的配置；默认激活 `dev` |
+| 开发 | `application-dev.yml` | 本机 MySQL、开发日志、开发 CORS |
+| 测试 | `application-test.yml` | 自动化测试；测试资源中固定激活 `test` |
+| 生产 | `application-prod.yml` | 关闭开发日志和详细健康信息，收紧外部配置 |
+
+- 用 `SPRING_PROFILES_ACTIVE` 切换环境；生产启动必须显式设为 `prod`
+- 生产数据库地址、账号、口令、JWT 密钥和生产 CORS 必须来自环境变量，不提供源码默认值
+- 仓库中只允许保留**明确标注的本地开发默认值**；真实口令和密钥放环境变量或本地 `.env`，不得提交
+- 修改共享配置时检查三个环境，避免只修 `dev` 导致测试或生产行为漂移
 
 ---
 
@@ -170,6 +229,19 @@ String hash = new Argon2PasswordEncoder(16, 32, 1, 16 * 1024, 2).encode(raw);
 ---
 
 ## 交付节奏
+
+每个功能按以下顺序小步完成，每一步通过后保存可检查的结果：
+
+1. 明确需求编号和接口契约
+2. 先写会失败的边界测试 / 接口测试，确认失败原因正确
+3. 完成当前步骤所需的 Flyway 迁移、实体、Repository、Service 和接口实现
+4. 跑测试并检查架构边界；有前端任务时再实现页面和 API 调用
+5. 用真实 HTTP 请求或页面操作完成前后端联调，再汇报证据
+
+不要一次性生成整个模块。迁移、后端接口、前端页面可以分别提交，出现问题时能精确回滚。
+
+**每次修改任务完成后都必须同步更新相关文档、执行验证、提交并推送 GitHub。**
+不能只保留本地改动；文档更新也要包含在本次同步中。提交按功能拆分，推送后核对远程提交。
 
 每完成一条需求，按这个顺序收尾，**缺一步都不算完成**：
 
@@ -276,7 +348,10 @@ test(FILE-003): 补秒传的哈希冲突用例
 - ❌ 不要引入新的重量级依赖而不写 ADR
 - ❌ 不要在 Controller 里拼错误响应（统一用 `BusinessException`）
 - ❌ 不要用 `System.out.println`，也不要吞异常
-- ❌ 不要把密码、密钥写进代码或配置文件，用环境变量（`.env` 已在 `.gitignore`）
+- ❌ 不要把真实密码、密钥写进代码或配置文件，用环境变量（`.env` 已在 `.gitignore`）
+- ❌ 不要直接修改已执行的 Flyway 迁移、已接受 ADR 或历史需求语义；分别新增迁移、新 ADR、新需求条目
+- ❌ 不要手工修改 `target/`、`.idea/` 等生成内容，也不要把本地 `.env`、日志或密钥加入 Git
+- ❌ 不要绕过 `GlobalExceptionHandler` 自造错误格式，或给分页接口另起字段名
 - ❌ 不要一次性提交 20 个文件的大改动
 
 ---

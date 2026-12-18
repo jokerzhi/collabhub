@@ -22,16 +22,16 @@
 
 ## 2. 日志地图
 
-`%LOCALAPPDATA%` = `C:\Users\18174\AppData\Local`
+`%LOCALAPPDATA%` 自动指向当前 Windows 用户；当前机器为 `C:\Users\admin\AppData\Local`
 
 ### 2.1 IDEA
 
 | 文件 | 路径 | 里面有什么 |
 |---|---|---|
-| 主日志 | `%LOCALAPPDATA%\JetBrains\IntelliJIdea2025.3\log\idea.log` | 插件异常、Maven 导入过程、设置加载失败 |
+| 主日志 | `%LOCALAPPDATA%\JetBrains\IntelliJIdea2026.3\log\idea.log` | 插件异常、Maven 导入过程、设置加载失败 |
 | 构建日志 | 同目录 `log\build-log\build.log` | JPS 模型（模块数、库数量）、编译了哪些文件、耗时 |
 | 编译错误明细 | 底部 **Build** 工具窗口 | 具体哪个文件哪一行报什么错（不落盘） |
-| 项目模型（非日志但最直观） | `%LOCALAPPDATA%\JetBrains\IntelliJIdea2025.3\projects\collabhub.87f8a72f\external_build_system\` | `libraries.xml`（依赖库清单）、`modules\*.xml`（每个模块的 classpath） |
+| 项目模型（非日志但最直观） | `%LOCALAPPDATA%\JetBrains\IntelliJIdea2026.3\projects\collabhub.<项目哈希>\external_build_system\` | `libraries.xml`（依赖库清单）、`modules\*.xml`（每个模块的 classpath） |
 
 **最快打开方式**：IDEA 菜单 → **帮助 → 在资源管理器中显示日志**。
 
@@ -110,7 +110,7 @@ docker logs ch-redis --tail 100        # 直接看容器
 - 依赖库从 `0` → `123`
 - `app` 模块 orderEntry 从 `0` → `129`
 - 测试 `Tests run: 6, Failures: 0`
-- 接口返回 `"schemaVersion":"1"`
+- 接口返回当前迁移版本，例如 `"schemaVersion":"2001"`
 
 ---
 
@@ -168,7 +168,7 @@ docker logs ch-redis --tail 100        # 直接看容器
 
 | | |
 |---|---|
-| **原因** | 在 `D:\CollabHub` 根目录跑 `docker compose`，但 compose.yaml 在 `infra\` 下 |
+| **原因** | 在项目根目录跑 `docker compose`，但 compose.yaml 在 `infra\` 下 |
 | **修法** | `cd infra` 后再执行；或 `docker compose -f infra\compose.yaml up -d` |
 
 ### 5.4 `docker-credential-desktop: executable file not found`
@@ -220,6 +220,24 @@ docker logs ch-redis --tail 100        # 直接看容器
 
 > 本项目实测：代理是 MyClash 的 `127.0.0.1:7877`，配上之后 push 正常。
 > 凭据由 Git Credential Manager 存在 Windows 凭据管理器里，授权一次即可，之后不用重复登录。
+
+### 5.10 认证过滤器注入 `HandlerExceptionResolver` 时启动失败
+
+| | |
+|---|---|
+| **现象** | 应用编译成功，但启动时提示 `expected single matching bean but found 2: errorAttributes,handlerExceptionResolver` |
+| **原因** | Spring Boot 的错误属性和 MVC 异常处理器都实现了 `HandlerExceptionResolver`；按类型注入无法判断目标 |
+| **修法** | 在过滤器或认证入口的构造器参数上明确写 `@Qualifier("handlerExceptionResolver")`，让认证错误复用全局 RFC 9457 处理器 |
+| **验证** | 启动后健康检查为 `UP`；无令牌和无效令牌分别返回 `AUTHENTICATION_REQUIRED` / `INVALID_ACCESS_TOKEN`，且响应为 `application/problem+json` |
+
+### 5.11 Windows `curl` 发送中文 JSON 时返回 `Failed to read request`
+
+| | |
+|---|---|
+| **现象** | 英文请求正常，中文请求体在 Controller 之前返回 400，错误为 `Failed to read request` |
+| **原因** | Git Bash 调用 Windows `curl.exe` 时，命令行中的中文可能按本地编码发送，而 Jackson 按 JSON 的 UTF-8 读取 |
+| **修法** | 请求头写 `Content-Type: application/json; charset=UTF-8`；中文使用 `\\uXXXX` 转义，或从确认无 BOM 的 UTF-8 文件执行 `curl --data-binary @request.json` |
+| **验证** | 同一请求返回 201，响应和数据库中的中文名称完整 |
 
 ---
 
@@ -300,10 +318,10 @@ docker logs ch-redis --tail 100        # 直接看容器
 
 ```powershell
 # ---------- IDEA ----------
-$idea = "$env:LOCALAPPDATA\JetBrains\IntelliJIdea2025.3\log\idea.log"
+$idea = "$env:LOCALAPPDATA\JetBrains\IntelliJIdea2026.3\log\idea.log"
 Select-String -Path $idea -Pattern 'ERROR|Exception' | Select-Object -Last 30
 Select-String -Path $idea -Pattern 'injector|unresolved|import finished'
-Get-Content "$env:LOCALAPPDATA\JetBrains\IntelliJIdea2025.3\log\build-log\build.log" -Tail 40
+Get-Content "$env:LOCALAPPDATA\JetBrains\IntelliJIdea2026.3\log\build-log\build.log" -Tail 40
 
 # ---------- 构建 ----------
 .\mvnw.cmd verify                                  # 全量

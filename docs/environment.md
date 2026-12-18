@@ -1,207 +1,127 @@
-# CollabHub 开发环境基线 v2
+# CollabHub 开发环境基线 v3
 
-> 更新：2026-10-25　机器：Windows 11（Build 26200）　32 GB 内存　工作目录：`D:\CollabHub`
+> 更新：2026-12-18　系统：Windows 11 x64　工作目录：`D:\code\collabhub`
 >
-> 状态：**环境已就绪**。中间件全部跑通，JDK 25 与 Maven 已装好。
-> 唯一待办：用 root 执行一次建库脚本（见 §6）。
->
-> 需求范围见 [需求清单](requirements.md)。
+> 状态：**当前后端环境已验证可用**。JDK、Maven、MySQL Windows 服务和 IDEA 均已完成真实启动验证。
 
----
+## 1. 当前安装
 
-## 1. 当前环境
-
-| 组件 | 版本 | 位置 | 状态 |
+| 组件 | 版本 | 位置 / 配置 | 状态 |
 |---|---|---|---|
-| JDK | **25.0.4.1 LTS**（Temurin） | `D:\proRuan\jdk-25\jdk-25.0.4.1+1` | ✅ 新装 |
-| JDK（旧的） | 17.0.20 | `D:\proRuan\java17` | 保留不删 |
-| Maven | **3.10.0** | `D:\proRuan\maven\apache-maven-3.10.0` | ✅ 新装 |
-| Maven 本地仓库 | — | `D:\mavenku` | 已指向 D 盘（2026-10-25 从 `D:\proRuan\maven-repo` 合并迁移） |
-| MySQL | 8.0.35 服务 `MySQL80`，端口 3306 | `C:\Program Files\MySQL` | ✅ 运行中 |
-| Node.js | 24.22.1 | `D:\proRuan\node` | ✅ |
-| npm / pnpm | 11.19.1 / 11.8.0 | — | ✅ |
-| Docker Desktop | 客户端 29.9.2 / Server 29.9.2 / Compose v5.6.1 | `C:\Program Files\Docker\Docker` | ✅ 引擎已通 |
-| Git | 2.56.0 | `D:\proRuan\git` | ✅ |
-| IntelliJ IDEA | 2025.3.6.1 | `D:\proRuan\IntelliJ IDEA 2025.3.6.1` | ✅ |
-| VS Code | 1.143.1 | — | ✅ |
-| Navicat Premium Lite | 17 | `D:\proRuan` | ✅ |
-| Redis | 7.4-alpine（容器 `ch-redis`） | localhost:6379 | ✅ healthy |
-| RabbitMQ | 4.4.0（容器 `ch-rabbitmq`） | localhost:5672 | ✅ healthy |
-| MinIO | 容器 `ch-minio` | localhost:9000 | ✅ 运行中 |
-| Mailpit | 容器 `ch-mailpit` | localhost:1025 | ✅ healthy |
+| JDK | Temurin 25.0.5.1 LTS | `D:\工具\jdk-25.0.5.1+2` | 已验证 |
+| Maven | 3.10.0 | `D:\工具\apache-maven-3.10.0` | 已验证 |
+| Maven 本地仓库 | — | `D:\工具\maven-repository` | 阿里云 central 镜像 |
+| MySQL | 8.0.35 | `D:\工具\mysql-8.0.35-winx64` | Windows 服务运行中 |
+| IntelliJ IDEA | 2026.3.2 | 项目 SDK 使用 Temurin 25 | Maven 导入和应用运行已验证 |
+| Git | 系统安装 | 远程仓库使用 HTTPS | 可用 |
 
-内存 32 GB → Docker Desktop 建议分配 **8 GB / 6 CPU**（Settings → Resources），够同时跑 MySQL + 4 个容器 + 后期 Kafka/OpenSearch。
+用户级环境变量已配置：
 
----
+- `JAVA_HOME=D:\工具\jdk-25.0.5.1+2`
+- `MAVEN_HOME=D:\工具\apache-maven-3.10.0`
+- Java、Maven、MySQL 的 `bin` 目录已加入用户 `Path`
+- Maven 用户设置：`C:\Users\admin\.m2\settings.xml`
 
-## 2. 版本决策
+## 2. MySQL Windows 服务
 
-### 2.1 JDK 17 → 25（已执行）
-
-| | 说明 |
+| 项 | 值 |
 |---|---|
-| 为什么升 | 虚拟线程（JEP 444）是这个项目最值钱的学习点——协作平台是典型 IO 密集型，虚拟线程直接把「线程池该调多大」这个问题消灭掉。17 上用不了。 |
-| 为什么是 25 | 2025 年 9 月 GA 的 LTS，支持到 2032；Spring Boot 3.5.x 与 IDEA 2025.3 都已支持。 |
-| 怎么升的 | 下载 Temurin 25.0.4.1 的 zip，解压到 `D:\proRuan\jdk-25`，不动原有的 17。 |
-| 环境变量 | **用户级** `JAVA_HOME` = JDK 25 路径（用户级会覆盖系统级的 17）。 |
+| 服务名 | `CollabHubMySQL8` |
+| 启动类型 | Automatic |
+| 地址 | `127.0.0.1:3306` |
+| 数据库 | `collabhub` |
+| 应用账号 | `collabhub` |
+| 配置文件 | `D:\工具\mysql-8.0.35-winx64\my.ini` |
+| 数据目录 | `D:\工具\mysql-8.0.35-winx64\data` |
+| root 凭据 | `D:\工具\mysql-root-credentials.txt`，仅当前 Windows 用户可访问 |
 
-> ⚠️ **一个已知的小问题**：系统级 PATH 里还留着 JDK 17 的 `bin`，而 Windows 的 PATH 是「系统在前、用户在后」，所以**新开终端执行 `java -version` 仍然会显示 17**。
-> 这不影响实际开发——Maven、Spring Boot、IDEA 都读 `JAVA_HOME`，实测 `mvn -v` 显示的是 **Java 25.0.4.1**。
-> 如果你想让 `java -version` 也干净，见 §7 的一次性修复。
+MySQL 只监听本机地址，数据库时区为 UTC。应用使用专用账号，不使用 root。
 
-### 2.2 数据库：保持 MySQL 8（不换 PostgreSQL）
+由于 MySQL 配置文件对中文路径存在编码兼容问题，运行时使用目录联接：
 
-**决策记录**：最初建议 PostgreSQL 17 + pgvector，理由是一个库能覆盖 JSONB、全文检索、向量检索。你决定保持 MySQL，理由站得住：**没用过、工作中用不到，先在自己的主力技术栈上把项目做完，比同时学新数据库更稳**。
-
-接受这个决定，但要把代价说清楚：
-
-| 能力 | 有 PG 时 | 只有 MySQL 时 | 应对方案 |
-|---|---|---|---|
-| 向量检索 | `pgvector`，一条 SQL | 无原生支持 | 先用 Java 暴力算余弦相似度（几万条完全够），再换 **Qdrant** 容器 |
-| 中文全文检索 | `pg_trgm` / `zhparser` | 8.0 自带 **ngram 分词器**，可用但排序弱 | 先用 `FULLTEXT ... WITH PARSER ngram`，命中率不够再换 OpenSearch |
-| 半结构化数据 | `jsonb` + GIN 索引 | `JSON` 列，函数较弱 | 权限规则、流程定义改成规范化的表结构 |
-| 递归查询 | 原生递归 CTE | 8.0 支持递归 CTE | 无差异 |
-
-**结论**：MySQL 8 做主库，`FULLTEXT ngram` 做第一阶段搜索，Qdrant 做向量库（`--profile vector` 时才启动）。
-
-> 这个取舍本身就是一个很好的 ADR 素材：**技术选型不只看「哪个更强」，还要看「哪个我现在能掌控」**。
-
-### 2.3 Maven 3.6 → 3.10.0（已执行）
-
-3.6 是 2019 年的版本。装 3.10.0，并配好：
-- 阿里云镜像（`maven.aliyun.com/repository/public`），依赖下载快一个数量级
-- 本地仓库指向 `D:\mavenku`，不占系统盘（与原有 4.5 GB 仓库合并，`_remote.repositories` 已清理，支持离线构建）
-- 默认编译级别 25
-
-配置文件：`C:\Users\18174\.m2\settings.xml`
-
-真正写项目时会用 **Maven Wrapper（`mvnw`）** 把版本锁进仓库，换机器不用再配。
-
----
-
-## 3. 端口与账号
-
-| 服务 | 端口 | 访问 | 账号 / 口令 |
-|---|---|---|---|
-| MySQL（原生） | 3306 | Navicat | 库 `collabhub`，应用账号 `collabhub` / `collabhub_dev_pwd`（待建） |
-| Redis | 6379 | `redis-cli` | 口令 `collabhub_dev_pwd` |
-| RabbitMQ | 5672 / **15672** | http://localhost:15672 | `collabhub` / `collabhub_dev_pwd` |
-| MinIO | 9000 / **9001** | http://localhost:9001 | `collabhub` / `collabhub_dev_pwd` |
-| Mailpit | 1025 / **8025** | http://localhost:8025 | 免登录 |
-| Qdrant（按需） | 6333 / 6334 | http://localhost:6333/dashboard | 无 |
-| 应用 | 8080 | — | — |
-| 前端 dev | 5173 | — | — |
-
----
-
-## 4. 中间件启动
-
-```powershell
-cd D:\CollabHub\infra
-docker compose up -d          # 4 个服务
-docker compose ps             # 全部 healthy
-docker compose down           # 停
+```text
+D:\tools-runtime\mysql-8.0.35 → D:\工具\mysql-8.0.35-winx64
 ```
 
-向量库按需启动（第 5 个月做语义搜索时）：
+真实程序和数据仍在 `D:\工具`。服务安装脚本和结果保存在：
+
+- `D:\工具\install-mysql-service.ps1`
+- `D:\工具\mysql-service-install-result.txt`
+
+常用检查：
 
 ```powershell
-docker compose --profile vector up -d
+Get-Service CollabHubMySQL8
 ```
 
-### 4.1 实测状态（2026-10-25）
+启动、停止或修改 Windows 服务需要管理员权限。日常开发不需要重复安装服务。
 
-| 容器 | 状态 | 验证方式 |
+## 3. 构建、启动和验证
+
+```powershell
+cd D:\code\collabhub
+
+# 无 Docker：单元测试 + Modulith + ArchUnit
+.\mvnw.cmd test
+
+# 完整 Reactor 打包
+.\mvnw.cmd package -DskipTests
+
+# 启动
+java -jar app\target\app-0.1.0-SNAPSHOT-exec.jar
+
+# 验证
+curl http://localhost:8080/actuator/health
+curl http://localhost:8080/api/v1/system/info
+```
+
+当前已验证 Java `25.0.5.1`、MySQL `8.0.35`、Flyway `2001`，健康检查和数据库检查均为 `UP`。
+
+`verify` 中的 `*IT` 使用 Testcontainers，需要 Docker。当前本地开发只执行 `test`；GitHub CI 的 runner 提供 Docker，负责完整集成测试。
+
+## 4. 配置环境
+
+| 环境 | 文件 | 激活方式 |
 |---|---|---|
-| ch-redis | healthy | `redis-cli ping` → `PONG` |
-| ch-rabbitmq | healthy | `rabbitmq-diagnostics -q status` → 4.4.0 |
-| ch-minio | running | `GET /minio/health/live` → 200 |
-| ch-mailpit | healthy | `http://localhost:8025` → 200 |
+| 开发 | `app/src/main/resources/application-dev.yml` | 默认，或 `SPRING_PROFILES_ACTIVE=dev` |
+| 测试 | `app/src/main/resources/application-test.yml` | `app/src/test/resources/application.yml` 固定为 `test` |
+| 生产 | `app/src/main/resources/application-prod.yml` | 显式 `SPRING_PROFILES_ACTIVE=prod` |
 
----
+生产环境必须提供：
 
-## 5. 踩过的坑（下次照这个排）
+- `DB_URL`
+- `DB_USER`
+- `DB_PASSWORD`
+- `JWT_SECRET`
+- `APP_CORS_ALLOWED_ORIGINS`
 
-| 现象 | 原因 | 解决 |
-|---|---|---|
-| `no configuration file provided: not found` | `docker compose` 只在当前目录找 `compose.yaml` | 先 `cd D:\CollabHub\infra` |
-| `docker-credential-desktop: executable file not found` | Docker 的 bin 目录不在这个 shell 的 PATH 里 | 把 `C:\Program Files\Docker\Docker\resources\bin` 加到 PATH，或重开终端 |
-| `minio/minio` 拉取报 `denied` | 当前镜像源 `docker.m.daocloud.io` 不放行该镜像 | 从 `docker.1panel.live` 拉取后重命名：<br>`docker pull docker.1panel.live/minio/minio:latest`<br>`docker tag docker.1panel.live/minio/minio:latest minio/minio:latest` |
-| GitHub 下载 JDK 报 `Recv failure` | GitHub Release 直连被重置 | 用清华镜像 `mirrors.tuna.tsinghua.edu.cn/Adoptium/...` |
-| `npm.ps1 无法加载，禁止运行脚本` | PowerShell 执行策略默认 Restricted | 用 `npm.cmd`，或管理员执行 `Set-ExecutionPolicy RemoteSigned -Scope CurrentUser` |
-| `java -version` 显示 17 | 系统 PATH 里的 JDK17 在前 | 见 §7，一次性修复 |
+生产配置不提供源码默认口令，不输出开发 SQL 日志，健康检查不展示组件详情。真实密钥放环境变量或本地 `.env`，不得提交到 Git。
 
----
+## 5. IDEA 配置
 
-## 6. 唯一待办：建库
+1. 打开 `D:\code\collabhub`
+2. Project SDK 选择注册的 `25`，对应 `D:\工具\jdk-25.0.5.1+2`
+3. 等待 Maven 导入完成，确认 `app / platform / identity / workspace / document` 模块均存在
+4. 使用 `.run/CollabHub.run.xml` 中的 `CollabHub` 配置运行
+5. 如果 8080 被其他 JAR 实例占用，先停止旧实例
 
-用 Navicat 以 **root** 连接 `localhost:3306`，打开 [infra/mysql/01-init.sql](../infra/mysql/01-init.sql) 执行一次。它会：
+IDEA 的 Maven 导入使用 IDE 兼容机制；命令行构建统一使用仓库的 Maven Wrapper。遇到 0 个依赖库等导入问题先查 [排障手册](troubleshooting.md)，不要直接重装 IDE 或清空缓存。
 
-1. 建库 `collabhub`（utf8mb4）
-2. 建应用账号 `collabhub` / `collabhub_dev_pwd`
-3. 授予该库全部权限
+## 6. 技术引入阶段
 
-执行完验证：
+| 阶段 | 技术 |
+|---|---|
+| M1 | Maven Wrapper、Flyway、Spring Modulith、ArchUnit、Testcontainers、OpenTelemetry 骨架 |
+| M2 当前 | Spring Security、JWT、Argon2id、MyBatis-Plus、多租户模型 |
+| M2 后续 | RBAC + ABAC、文档版本、附件、审计 |
+| M3 | Vue 3、TypeScript、Vite、WebSocket、Yjs、MySQL ngram、RabbitMQ |
+| M4 | Spring AI、RAG、Qdrant、OpenAPI、管理后台 |
+| M5/M6 | 完整可观测性、压测、备份恢复和容器化部署 |
 
-```sql
-SELECT user, host FROM mysql.user WHERE user = 'collabhub';
--- 应该返回两行（localhost 和 %）
-```
+技术按业务阶段引入。当前本地后端运行只需要 JDK 25、Maven Wrapper 和 MySQL 8。
 
-> 应用不用 root 连库，这是最基本的一条安全习惯。
+## 7. 排障入口
 
----
-
-## 7. 可选：让 `java -version` 也显示 25
-
-需要管理员权限（改的是系统级 PATH）。任选一种：
-
-**方式 A（图形界面，推荐）**
-`Win + R` → `sysdm.cpl` → 高级 → 环境变量 → 系统变量里的 `Path` → 找到 `C:\Program Files\Eclipse Adoptium\jdk-17.0.20.101-hotspot\bin` → 删除 → 确定。
-
-**方式 B（命令行，管理员 PowerShell）**
-
-```powershell
-$p = [Environment]::GetEnvironmentVariable('PATH','Machine')
-$p = ($p -split ';' | Where-Object { $_ -notmatch 'Adoptium\\jdk-17' }) -join ';'
-[Environment]::SetEnvironmentVariable('PATH', $p, 'Machine')
-```
-
-改完重开终端。**JDK 17 的目录不要删** —— 以后遇到只支持 17 的老项目还要用。
-
----
-
-## 8. 技术在什么时候登场
-
-每项都是业务逼到那一步才引入，不是一次全上。
-
-| 阶段 | 新出现的技术 | 对应需求 |
-|---|---|---|
-| M1 地基 | Maven Wrapper、Flyway、**Spring Modulith**、**Testcontainers**、**ArchUnit**、OpenTelemetry 骨架、虚拟线程 | NFR-MAINT-001~005 |
-| M2 身份 | Spring Security + JWT、RBAC+ABAC、多租户行级隔离 | AUTH / WS 全模块 |
-| M2 文档 | 领域建模、乐观锁、版本快照、JSON 列 | DOC-001~015 |
-| M2 文件 | MinIO SDK、分片上传、SHA-256 去重、预签名 URL | FILE-001~009 |
-| M3 评论 | diff 算法、锚点定位（划词评论） | CMT-001~006 |
-| M3 实时 | WebSocket、STOMP、**Yjs / CRDT**、快照压缩 | RT-001~007 |
-| M3 搜索 | MySQL `FULLTEXT` + ngram 分词、相关性打分 | SRCH-001~005 |
-| M3 通知 | RabbitMQ、**Outbox 模式**、幂等消费、死信、延迟队列 | NOTI-001~007 |
-| M4 AI | **Spring AI**、RAG、Embedding、**Qdrant**、Tool Calling | AI-001~009 |
-| M4 平台 | API Key、限流算法、Webhook 签名、OpenAPI | OPEN-001~006 |
-| M4 后台 | 功能开关、灰度、数据看板 | ADMIN-001~005 |
-| M5 纵深 | Prometheus / Grafana / Loki / Tempo、k6 压测、缓存一致性、Toxiproxy 混沌 | NFR-PERF / NFR-OBS |
-| M6 平台化 | k3s、网关、Saga、服务拆分 | 里程碑 M6 |
-
----
-
-## 9. 环境之后的进展
-
-环境这条线已经闭环，M1 地基也已完成（多模块工程、Modulith 边界、Flyway、Testcontainers、CI、4 篇 ADR）。
-怎么构建、怎么启动、怎么验证见 [README.md](../README.md)。
-
-日常只需要记住三条：
-
-```powershell
-.\mvnw.cmd verify                       # 全量构建 + 单元测试 + 集成测试
-.\mvnw.cmd -pl app spring-boot:run      # 本地启动
-cd infra; docker compose up -d          # 起中间件
-```
+- IDEA、构建、运行和中间件分层方法：[docs/troubleshooting.md](troubleshooting.md)
+- 测试分层与模板：[docs/testing.md](testing.md)
+- 接口、分页、环境、提交和 AI 协作规则：[AGENTS.md](../AGENTS.md)
