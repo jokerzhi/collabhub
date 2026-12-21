@@ -72,13 +72,13 @@ class IdentitySchemaIT {
     }
 
     @Test
-    void flywayAppliedTheIdentityMigration() {
-        Integer version = jdbc.queryForObject(
-                "SELECT COALESCE(MAX(CAST(version AS UNSIGNED)), 0) "
-                        + "FROM flyway_schema_history WHERE success = 1",
+    void flywayAppliedTheIdentityMigrations() {
+        var versions = jdbc.queryForList(
+                "SELECT CAST(version AS UNSIGNED) FROM flyway_schema_history "
+                        + "WHERE success = 1 AND version IN ('1001', '1002')",
                 Integer.class);
 
-        assertThat(version).isEqualTo(1001);
+        assertThat(versions).containsExactlyInAnyOrder(1001, 1002);
     }
 
     // ---------------------------------------------------------------- helpers
