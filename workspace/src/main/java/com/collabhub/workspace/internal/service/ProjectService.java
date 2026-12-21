@@ -19,7 +19,7 @@ import java.util.Locale;
 import static java.util.Objects.requireNonNull;
 
 /**
- * FR-PRJ-001：在当前空间中创建和分页读取项目。
+ * FR-PRJ-001：在当前空间中创建、分页读取项目和读取项目详情。
  *
  * <p>空间上下文由 WorkspaceContextFilter 根据数据库成员关系建立，本类只信任其中的
  * workspaceId 和 role，不读取请求体中的租户或角色。只有 OWNER、ADMIN、MEMBER 可写；
@@ -78,6 +78,43 @@ public class ProjectService {
             case "OWNER", "ADMIN", "MEMBER" -> projects.findActivePage(context.workspaceId(), query);
             default -> new PageResponse<>(query.page(), query.size(), 0L, List.of());
         };
+    }
+
+    /**
+     * 读取当前空间内的项目详情。
+     *
+     * <p>GUEST 与未知角色在查询数据库前就得到 404；普通成员也只能通过包含
+     * workspace_id 的查询读取，因此不存在、跨空间和已删除项目共用同一种响应。
+     *
+     * @param rawProjectId 原始路径参数，必须是正整数
+     */
+    @Transactional(readOnly = true)
+    public ProjectView get(String rawProjectId) {
+        WorkspaceContext context = WorkspaceContextHolder.require();
+        long projectId = parseProjectId(rawProjectId);
+        return switch (context.role()) {
+            case "OWNER", "ADMIN", "MEMBER" -> projects.findActiveById(context.workspaceId(), projectId)
+                    .orElseThrow(ProjectService::projectNotFound);
+            default -> throw projectNotFound();
+        };
+    }
+
+    private static long parseProjectId(String rawProjectId) {
+        try {
+            long projectId = Long.parseLong(rawProjectId.trim());
+            if (projectId < 1) {
+                throw new NumberFormatException("projectId must be positive");
+            }
+            return projectId;
+        } catch (NumberFormatException | NullPointerException ex) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST,
+                    "INVALID_PROJECT_ID", "项目 ID 必须是大于等于 1 的整数");
+        }
+    }
+
+    private static BusinessException projectNotFound() {
+        return new BusinessException(HttpStatus.NOT_FOUND,
+                "PROJECT_NOT_FOUND", "项目不存在或不可访问");
     }
 
     private static void requireWritableRole(String role) {

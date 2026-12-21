@@ -10,6 +10,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -50,6 +51,17 @@ public class ProjectController {
             @RequestParam(defaultValue = "1") String page,
             @RequestParam(defaultValue = "20") String size) {
         return ResponseEntity.ok(projects.list(PageQuery.parse(page, size)));
+    }
+
+    /**
+     * M2-11：读取当前空间内的项目详情。
+     *
+     * @param projectId 正整数项目 ID；不存在、跨空间和已删除项目统一返回 404
+     * @return 项目公开视图
+     */
+    @GetMapping("/{projectId}")
+    public ResponseEntity<ProjectView> get(@PathVariable String projectId) {
+        return ResponseEntity.ok(projects.get(projectId));
     }
 
     /**

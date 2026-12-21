@@ -15,6 +15,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -117,6 +118,54 @@ class ProjectServiceTest {
         assertThat(projects.listLookupCount).isZero();
     }
 
+    @Test
+    void returnsProjectDetailForMember() {
+        selectWorkspace("MEMBER");
+        Instant now = Instant.now();
+        ProjectView project = new ProjectView(3L, 7L, "项目", "", "📁", "#4F46E5", 8L, now, now);
+        projects.detail = Optional.of(project);
+
+        ProjectView result = service.get("3");
+
+        assertThat(result).isEqualTo(project);
+        assertThat(projects.detailWorkspaceId).isEqualTo(7L);
+        assertThat(projects.detailProjectId).isEqualTo(3L);
+    }
+
+    @Test
+    void hidesMissingProjectWithStableNotFoundCode() {
+        selectWorkspace("OWNER");
+
+        assertThatThrownBy(() -> service.get("99"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getCode())
+                .isEqualTo("PROJECT_NOT_FOUND");
+    }
+
+    @Test
+    void hidesProjectFromGuestWithoutQueryingById() {
+        selectWorkspace("GUEST");
+
+        assertThatThrownBy(() -> service.get("3"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getCode())
+                .isEqualTo("PROJECT_NOT_FOUND");
+
+        assertThat(projects.detailLookupCount).isZero();
+    }
+
+    @Test
+    void rejectsMalformedProjectIdBeforeQuerying() {
+        selectWorkspace("OWNER");
+
+        assertThatThrownBy(() -> service.get("not-a-number"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getCode())
+                .isEqualTo("INVALID_PROJECT_ID");
+
+        assertThat(projects.detailLookupCount).isZero();
+    }
+
     private static void selectWorkspace(String role) {
         WorkspaceContextHolder.set(new WorkspaceContext(7L, role));
     }
@@ -134,6 +183,10 @@ class ProjectServiceTest {
         private int listPage;
         private int listSize;
         private int listLookupCount;
+        private Optional<ProjectView> detail = Optional.empty();
+        private long detailWorkspaceId;
+        private long detailProjectId;
+        private int detailLookupCount;
 
         private FakeProjectRepository() {
             super((com.collabhub.workspace.internal.mapper.ProjectMapper) java.lang.reflect.Proxy.newProxyInstance(
@@ -164,6 +217,14 @@ class ProjectServiceTest {
             listPage = query.page();
             listSize = query.size();
             return page;
+        }
+
+        @Override
+        public Optional<ProjectView> findActiveById(long workspaceId, long projectId) {
+            detailLookupCount++;
+            detailWorkspaceId = workspaceId;
+            detailProjectId = projectId;
+            return detail;
         }
     }
 }

@@ -19,7 +19,8 @@
 - ✅ M2-8：修改密码；校验旧密码，保留当前会话并立即吊销其他会话的 access/refresh token
 - ✅ M2-9：创建项目（V2002）；名称、描述、图标和颜色；空间隔离与角色校验
 - ✅ M2-10：项目分页列表；统一分页格式、稳定排序、空页和 GUEST 数据隔离
-- ⏳ 后续：邮箱验证、登出、空间成员管理、项目详情/修改/回收站、文档、附件和审计
+- ✅ M2-11：项目详情；当前空间查询、软删除过滤、跨项目空间和 GUEST 访问隐藏
+- ⏳ 后续：邮箱验证、登出、空间成员管理、项目修改/回收站、文档、附件和审计
 - 前端 Vue 3 从 M3 开始；M2 只交付 API
 
 ## 技术栈
@@ -121,6 +122,7 @@ curl http://localhost:8080/api/v1/system/info
 | GET | `/api/v1/workspaces/current` | Bearer + `X-Workspace-Id` | 返回当前选择的空间；缺少请求头 400，非成员 404 |
 | POST | `/api/v1/projects` | Bearer + `X-Workspace-Id` | 在当前空间创建项目，201；GUEST 403，非成员 404 |
 | GET | `/api/v1/projects` | Bearer + `X-Workspace-Id` | 项目分页列表，统一 `page/size/total/records`；GUEST 空列表 |
+| GET | `/api/v1/projects/{projectId}` | Bearer + `X-Workspace-Id` | 项目详情；跨项目空间、软删除和 GUEST 访问返回 404 |
 | GET | `/api/v1/system/info` | 公开 | 应用、Java、数据库和迁移版本 |
 | GET | `/actuator/health` | 公开 | 健康检查 |
 
@@ -129,6 +131,8 @@ curl http://localhost:8080/api/v1/system/info
 创建项目需要提交 `name`，可选 `description`、`icon`、`color`。`workspaceId` 和 `createdBy` 由服务端从已验证的空间及认证上下文生成；OWNER、ADMIN、MEMBER 可创建，GUEST 返回 403。完整字段、默认值、错误码和验收路径见 [创建项目接口契约](docs/api-create-project.md)。
 
 项目列表默认 `page=1&size=20`，`size` 最大 100，固定按 `createdAt DESC、id DESC` 排序；超出末页返回空数组。OWNER、ADMIN、MEMBER 可读取当前空间未删除项目，GUEST 在项目授权实现前得到空列表。完整契约见 [项目分页列表接口](docs/api-list-projects.md)。
+
+项目详情查询同时限定项目 ID、空间 ID 和软删除状态。不存在、属于其他空间或对 GUEST 不可见时统一返回 `404 PROJECT_NOT_FOUND`；非法项目 ID 返回 `400 INVALID_PROJECT_ID`。完整契约见 [项目详情接口](docs/api-get-project.md)。
 
 空间切换采用无状态方式：客户端保存用户选择的空间 ID，后续空间相关请求携带 `X-Workspace-Id`。服务端逐请求校验有效成员关系并建立 `WorkspaceContext`，请求结束后清理；不根据客户端提交的角色或空间名称授权。
 

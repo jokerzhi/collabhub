@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Optional;
 
 import static java.util.Objects.requireNonNull;
 
@@ -75,6 +76,20 @@ public class ProjectRepository {
 
         return new PageResponse<>(query.page(), query.size(), result.getTotal(),
                 result.getRecords().stream().map(this::toView).toList());
+    }
+
+    /**
+     * 按项目 ID 和当前空间读取未删除项目。
+     *
+     * <p>三个条件必须在同一条 SQL 中完成，跨空间与不存在都表现为 empty，
+     * 防止先按 ID 读出其他空间数据后再做判断。
+     */
+    public Optional<ProjectView> findActiveById(long workspaceId, long projectId) {
+        ProjectEntity entity = projectMapper.selectOne(new LambdaQueryWrapper<ProjectEntity>()
+                .eq(ProjectEntity::getId, projectId)
+                .eq(ProjectEntity::getWorkspaceId, workspaceId)
+                .isNull(ProjectEntity::getDeletedAt));
+        return Optional.ofNullable(entity).map(this::toView);
     }
 
     private ProjectView toView(ProjectEntity entity) {
