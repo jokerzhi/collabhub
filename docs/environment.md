@@ -75,7 +75,7 @@ curl http://localhost:8080/actuator/health
 curl http://localhost:8080/api/v1/system/info
 ```
 
-当前已验证 Java `25.0.5.1`、MySQL `8.0.35`、Flyway `2002`，健康检查和数据库检查均为 `UP`。
+当前已验证 Java `25.0.5.1`、MySQL `8.0.35`、Flyway `2003`，健康检查和数据库检查均为 `UP`。
 
 `verify` 中的 `*IT` 使用 Testcontainers，需要 Docker。当前本地开发只执行 `test`；GitHub CI 的 runner 提供 Docker，负责完整集成测试。
 

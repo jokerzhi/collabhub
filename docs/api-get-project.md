@@ -16,7 +16,7 @@
 ## 权限与数据范围
 
 - `OWNER`、`ADMIN`、`MEMBER`：可以读取当前空间内指定且未删除的项目。
-- `GUEST`：在项目成员授权实现前统一返回 `404 PROJECT_NOT_FOUND`，不执行项目查询。
+- `GUEST`：仅具有有效项目成员记录时可按项目角色读取；无授权统一返回 `404 PROJECT_NOT_FOUND`。
 - 非空间成员：由空间上下文过滤器返回 `404 WORKSPACE_NOT_FOUND`。
 - 项目不属于当前空间、不存在或 `deleted_at IS NOT NULL`：统一返回 `404 PROJECT_NOT_FOUND`。
 - 查询必须同时限定 `id`、`workspace_id` 和 `deleted_at IS NULL`，不能先按 ID 读取再判断是否跨空间。

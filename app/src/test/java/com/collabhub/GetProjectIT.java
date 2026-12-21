@@ -123,7 +123,7 @@ class GetProjectIT {
     }
 
     @Test
-    void hidesProjectFromGuestUntilProjectGrantsExist() {
+    void hidesProjectFromGuestWithoutProjectGrant() {
         String owner = registerAndLogin("detail-owner");
         long workspaceId = createWorkspace(owner);
         long projectId = createProject(owner, workspaceId);

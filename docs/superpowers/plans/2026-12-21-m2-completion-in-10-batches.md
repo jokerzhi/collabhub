@@ -47,21 +47,21 @@
 - Consumes: 当前 `WorkspaceContext(workspaceId, role)`、`ProjectView` 和现有项目表。
 - Produces: `ProjectService.update(String projectId, UpdateProjectRequest)`、`delete(String projectId)`、`restore(String projectId)`；`ProjectMemberService` 提供成员列表、`putMember` 和 `removeMember`。`ProjectAccessPort.findAccess(long workspaceId, long projectId, long userId)` 返回 `Optional<ProjectAccess>`；`ProjectAccess` 字段固定为 `workspaceId / projectId / role`，供 document/file 在不 import workspace 的情况下校验项目权限。
 
-- [ ] **Step 1: 固定契约并写失败测试**
+- [x] **Step 1: 固定契约并写失败测试**
 
 接口固定为 `PATCH /api/v1/projects/{id}`、`DELETE /api/v1/projects/{id}`、`POST /api/v1/projects/{id}/restore`、`GET /api/v1/projects/{id}/members`、`PUT /api/v1/projects/{id}/members/{userId}`、`DELETE /api/v1/projects/{id}/members/{userId}`。项目角色只允许 `READER / WRITER / MANAGER`；成员必须先是有效空间成员。测试覆盖修改字段、软删除、恢复原位置、非空间成员 404、OWNER/ADMIN 管理、MANAGER 管理、WRITER 只写不能管理成员、GUEST 只能读取被授权项目。
 
-- [ ] **Step 2: 运行测试并确认 RED**
+- [x] **Step 2: 运行测试并确认 RED**
 
 Run: `./mvnw.cmd -pl workspace -am test -Dtest=ProjectServiceTest,ProjectMemberServiceTest -Dsurefire.failIfNoSpecifiedTests=false`
 
 Expected: FAIL，原因是更新方法、项目成员类型和 Repository 方法不存在。
 
-- [ ] **Step 3: 实现迁移和最小业务链路**
+- [x] **Step 3: 实现迁移和最小业务链路**
 
 `project_member` 唯一键为 `(project_id, user_id)`，角色为 `READER / WRITER / MANAGER`，带 `created_at / updated_at / deleted_at`。项目更新只修改请求中出现的字段；删除设置 `deleted_at`，恢复必须同时校验原空间仍有效。所有项目详情、列表、成员 SQL 同时限制空间、项目和软删除状态。GUEST 的项目列表和详情改为通过 `project_member` 授权读取，替换 M2-10/M2-11 的临时空列表逻辑。
 
-- [ ] **Step 4: 执行自动化和真实验收**
+- [x] **Step 4: 执行自动化和真实验收**
 
 Run: `./mvnw.cmd test`
 

@@ -20,7 +20,8 @@
 - ✅ M2-9：创建项目（V2002）；名称、描述、图标和颜色；空间隔离与角色校验
 - ✅ M2-10：项目分页列表；统一分页格式、稳定排序、空页和 GUEST 数据隔离
 - ✅ M2-11：项目详情；当前空间查询、软删除过滤、跨项目空间和 GUEST 访问隐藏
-- ⏳ 后续：邮箱验证、登出、空间成员管理、项目修改/回收站、文档、附件和审计
+- ✅ M2-12：项目修改/删除/恢复与项目成员；READER/WRITER/MANAGER 和 GUEST 项目授权（V2003）
+- ⏳ 下一批：M2-13 / FR-AUTH-002 邮箱验证与 SMTP
 - 前端 Vue 3 从 M3 开始；M2 只交付 API
 - M2 剩余功能已拆为 [10 个可独立验收的开发批次](docs/superpowers/plans/2026-12-21-m2-completion-in-10-batches.md)（M2-12 至 M2-21）
 
@@ -89,7 +90,7 @@ curl http://localhost:8080/actuator/health
 curl http://localhost:8080/api/v1/system/info
 ```
 
-系统信息中的 `javaVersion` 应以 `25` 开头，`database` 为 `8.0.x`，当前 `schemaVersion` 为 `2002`。响应包含 `traceId` 说明链路追踪在工作。
+系统信息中的 `javaVersion` 应以 `25` 开头，`database` 为 `8.0.x`，当前 `schemaVersion` 为 `2003`。响应包含 `traceId` 说明链路追踪在工作。
 
 ### 5. 在 IDEA 中运行
 
@@ -122,8 +123,12 @@ curl http://localhost:8080/api/v1/system/info
 | GET | `/api/v1/workspaces` | Bearer | 返回当前用户加入的空间数组 |
 | GET | `/api/v1/workspaces/current` | Bearer + `X-Workspace-Id` | 返回当前选择的空间；缺少请求头 400，非成员 404 |
 | POST | `/api/v1/projects` | Bearer + `X-Workspace-Id` | 在当前空间创建项目，201；GUEST 403，非成员 404 |
-| GET | `/api/v1/projects` | Bearer + `X-Workspace-Id` | 项目分页列表，统一 `page/size/total/records`；GUEST 空列表 |
-| GET | `/api/v1/projects/{projectId}` | Bearer + `X-Workspace-Id` | 项目详情；跨项目空间、软删除和 GUEST 访问返回 404 |
+| GET | `/api/v1/projects` | Bearer + `X-Workspace-Id` | 项目分页列表，统一 `page/size/total/records`；GUEST 仅授权项目 |
+| GET | `/api/v1/projects/{projectId}` | Bearer + `X-Workspace-Id` | 项目详情；跨项目空间、软删除和未授权 GUEST 返回 404 |
+| PATCH | `/api/v1/projects/{projectId}` | Bearer + `X-Workspace-Id` | 修改项目资料；OWNER/ADMIN/MANAGER |
+| DELETE | `/api/v1/projects/{projectId}` | Bearer + `X-Workspace-Id` | 软删除项目，204 |
+| POST | `/api/v1/projects/{projectId}/restore` | Bearer + `X-Workspace-Id` | 恢复已删除项目，200 |
+| GET/PUT/DELETE | `/api/v1/projects/{projectId}/members[/{userId}]` | Bearer + `X-Workspace-Id` | 项目成员列表、角色分配和移除 |
 | GET | `/api/v1/system/info` | 公开 | 应用、Java、数据库和迁移版本 |
 | GET | `/actuator/health` | 公开 | 健康检查 |
 
@@ -131,9 +136,11 @@ curl http://localhost:8080/api/v1/system/info
 
 创建项目需要提交 `name`，可选 `description`、`icon`、`color`。`workspaceId` 和 `createdBy` 由服务端从已验证的空间及认证上下文生成；OWNER、ADMIN、MEMBER 可创建，GUEST 返回 403。完整字段、默认值、错误码和验收路径见 [创建项目接口契约](docs/api-create-project.md)。
 
-项目列表默认 `page=1&size=20`，`size` 最大 100，固定按 `createdAt DESC、id DESC` 排序；超出末页返回空数组。OWNER、ADMIN、MEMBER 可读取当前空间未删除项目，GUEST 在项目授权实现前得到空列表。完整契约见 [项目分页列表接口](docs/api-list-projects.md)。
+项目列表默认 `page=1&size=20`，`size` 最大 100，固定按 `createdAt DESC、id DESC` 排序；超出末页返回空数组。OWNER、ADMIN、MEMBER 可读取当前空间未删除项目，GUEST 只读取被明确授权的未删除项目。完整契约见 [项目分页列表接口](docs/api-list-projects.md)。
 
-项目详情查询同时限定项目 ID、空间 ID 和软删除状态。不存在、属于其他空间或对 GUEST 不可见时统一返回 `404 PROJECT_NOT_FOUND`；非法项目 ID 返回 `400 INVALID_PROJECT_ID`。完整契约见 [项目详情接口](docs/api-get-project.md)。
+项目详情查询同时限定项目 ID、空间 ID 和软删除状态。不存在、属于其他空间或 GUEST 未获项目授权时统一返回 `404 PROJECT_NOT_FOUND`；非法项目 ID 返回 `400 INVALID_PROJECT_ID`。完整契约见 [项目详情接口](docs/api-get-project.md)。
+
+项目资料修改、软删除、恢复和成员管理仅 OWNER、ADMIN、MANAGER 可执行；WRITER 面向文档内容写入，不能管理项目。项目成员必须来自当前空间有效成员，角色为 READER、WRITER、MANAGER。完整契约见 [项目写操作与成员接口](docs/api-project-write-and-members.md)。
 
 空间切换采用无状态方式：客户端保存用户选择的空间 ID，后续空间相关请求携带 `X-Workspace-Id`。服务端逐请求校验有效成员关系并建立 `WorkspaceContext`，请求结束后清理；不根据客户端提交的角色或空间名称授权。
 

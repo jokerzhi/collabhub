@@ -21,10 +21,11 @@
 - ✅ M2-7：refresh token 一次性轮换与重放全量吊销（`V1002`；`POST /api/v1/identity/sessions/refresh`）
 - ✅ M2-8：修改密码（`POST /api/v1/identity/users/me/password`；校验旧密码；access token 绑定会话；保留当前会话并立即吊销其他会话双令牌）
 - ✅ M2-9：创建项目（`V2002`；`POST /api/v1/projects`；空间上下文 + OWNER/ADMIN/MEMBER 可写 + GUEST 403 + 跨空间 404）
-- ✅ M2-10：项目分页列表（`GET /api/v1/projects`；统一 `page/size/total/records`；稳定排序 + 空页 + GUEST 空列表）
+- ✅ M2-10：项目分页列表（`GET /api/v1/projects`；统一 `page/size/total/records`；稳定排序 + 空页 + GUEST 授权过滤）
 - ✅ M2-11：项目详情（`GET /api/v1/projects/{projectId}`；当前空间 + 软删除过滤 + 跨项目空间/GUEST 404）
+- ✅ M2-12：项目 CRUD 与项目成员（`V2003`；项目修改/删除/恢复；READER/WRITER/MANAGER；GUEST 仅授权项目）
 - `document` 仍只有包声明，没有业务代码
-- M2 收尾按 [10 批次实施计划](docs/superpowers/plans/2026-12-21-m2-completion-in-10-batches.md) 执行，下一批为 M2-12 / FR-PRJ-001、FR-PRJ-002
+- M2 收尾按 [10 批次实施计划](docs/superpowers/plans/2026-12-21-m2-completion-in-10-batches.md) 执行，下一批为 M2-13 / FR-AUTH-002
 
 ---
 

@@ -126,7 +126,7 @@ class ListProjectsIT {
     }
 
     @Test
-    void returnsEmptyPageToGuestUntilProjectGrantsExist() {
+    void returnsEmptyPageToGuestWithoutProjectGrants() {
         String owner = registerAndLogin("list-owner");
         long workspaceId = createWorkspace(owner);
         createProject(owner, workspaceId, "访客不可见项目");
