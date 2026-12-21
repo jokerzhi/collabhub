@@ -20,6 +20,7 @@
 - ✅ M2-6：空间列表与切换（`GET /api/v1/workspaces`、`GET /api/v1/workspaces/current`；`X-Workspace-Id` + 成员校验 + 跨空间 404）
 - ✅ M2-7：refresh token 一次性轮换与重放全量吊销（`V1002`；`POST /api/v1/identity/sessions/refresh`）
 - ✅ M2-8：修改密码（`POST /api/v1/identity/users/me/password`；校验旧密码；access token 绑定会话；保留当前会话并立即吊销其他会话双令牌）
+- ✅ M2-9：创建项目（`V2002`；`POST /api/v1/projects`；空间上下文 + OWNER/ADMIN/MEMBER 可写 + GUEST 403 + 跨空间 404）
 - `document` 仍只有包声明，没有业务代码
 
 ---
