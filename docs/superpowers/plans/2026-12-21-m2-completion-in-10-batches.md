@@ -67,7 +67,7 @@ Run: `./mvnw.cmd test`
 
 Expected: 全部通过。真实 HTTP 验证：OWNER 创建项目并加入第二名空间成员为 WRITER；第二名成员可读取项目、更新文档前置资源但不能管理成员；MANAGER 能改成员；删除后详情 404、列表总数减少；恢复后详情 200。直接查询 MySQL 验证角色和 `deleted_at`。
 
-- [ ] **Step 5: 文档、提交和推送**
+- [x] **Step 5: 文档、提交和推送**
 
 更新项目 CRUD/成员接口契约、README、AGENTS；提交 `feat(PRJ-002): 完成项目回收站与项目成员`，推送并检查 CI `verify`。
 
