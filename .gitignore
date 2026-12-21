@@ -29,6 +29,7 @@ pnpm-debug.log*
 .factorypath
 
 # --- 构建产物 / 本地数据 ---
+.worktrees/
 build/
 out/
 *.log
