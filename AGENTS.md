@@ -156,7 +156,7 @@ com.collabhub
 |---|---|---|
 | 公共 | `application.yml` | 所有环境一致的配置；默认激活 `dev` |
 | 开发 | `application-dev.yml` | 本机 MySQL、开发日志、开发 CORS |
-| 测试 | `application-test.yml` | 自动化测试；测试资源中固定激活 `test` |
+| 测试 | `application-test.yml` | 自动化测试；集成测试通过 `@SpringBootTest(properties = "spring.profiles.active=test")` 显式激活 |
 | 生产 | `application-prod.yml` | 关闭开发日志和详细健康信息，收紧外部配置 |
 
 - 用 `SPRING_PROFILES_ACTIVE` 切换环境；生产启动必须显式设为 `prod`

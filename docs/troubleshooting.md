@@ -257,6 +257,15 @@ docker logs ch-redis --tail 100        # 直接看容器
 | **修法** | 在 `app` 增加与 `${mybatis-plus.version}` 同版本的 `com.baomidou:mybatis-plus-jsqlparser`，不要自行下载来源不明的 jar |
 | **验证** | `mvn test` 编译通过；真实分页请求返回正确 `total` 和当前页 `records`，`size=101` 仍由 `PageQuery` 返回 400 |
 
+### 5.14 CI 集成测试无法解析 JWT 密钥占位符
+
+| | |
+|---|---|
+| **现象** | 本地 JAR 正常，CI 的 `*IT` 启动 Tomcat 失败，最深层错误为 `Could not resolve placeholder 'app.security.jwt.secret'` |
+| **原因** | `app/src/test/resources/application.yml` 只有 `spring.profiles.active=test`，测试类路径优先加载它并遮蔽主 `application.yml`，导致 JWT、公共 Jackson、Flyway 等配置全部缺失 |
+| **修法** | 删除测试类路径的遮蔽文件；每个 `*IT` 在 `@SpringBootTest` 中显式设置 `properties = "spring.profiles.active=test"`，让主公共配置和 `application-test.yml` 正常组合。新增 `TestConfigurationContractTest` 断言测试类路径能读取公共 JWT 配置 |
+| **验证** | 契约测试先失败后通过；`clean test` 全绿；CI `verify` 必须继续跑到真实集成测试并全部通过。删除源配置后若本地仍失败，先清理 `target/test-classes` 旧副本再判断 |
+
 ---
 
 ## 6. 两个完整案例

@@ -84,7 +84,7 @@ curl http://localhost:8080/api/v1/system/info
 | 环境 | 文件 | 激活方式 |
 |---|---|---|
 | 开发 | `app/src/main/resources/application-dev.yml` | 默认，或 `SPRING_PROFILES_ACTIVE=dev` |
-| 测试 | `app/src/main/resources/application-test.yml` | `app/src/test/resources/application.yml` 固定为 `test` |
+| 测试 | `app/src/main/resources/application-test.yml` | 每个 `*IT` 在 `@SpringBootTest` 中显式设置 `spring.profiles.active=test` |
 | 生产 | `app/src/main/resources/application-prod.yml` | 显式 `SPRING_PROFILES_ACTIVE=prod` |
 
 生产环境必须提供：

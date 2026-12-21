@@ -105,7 +105,7 @@ curl http://localhost:8080/api/v1/system/info
 | 环境 | 文件 | 说明 |
 |---|---|---|
 | 开发 | `application-dev.yml` | 默认环境，保留开发 SQL 和 DEBUG 日志 |
-| 测试 | `application-test.yml` | 测试资源固定激活，降低追踪采样 |
+| 测试 | `application-test.yml` | 集成测试显式激活 `test`，降低追踪采样 |
 | 生产 | `application-prod.yml` | 强制外部传入数据库、JWT 和 CORS 配置 |
 
 通过 `SPRING_PROFILES_ACTIVE` 切换环境。生产必须显式设置为 `prod`，并提供 `DB_URL`、`DB_USER`、`DB_PASSWORD`、`JWT_SECRET`、`APP_CORS_ALLOWED_ORIGINS`。真实密钥不得提交到 Git。
