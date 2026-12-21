@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class WorkspaceContextFilterTest {
 
     private static final CurrentUser USER =
-            new CurrentUser(3L, "user@example.com", "用户", "ACTIVE", Instant.now());
+            new CurrentUser(3L, 10L, "user@example.com", "用户", "ACTIVE", Instant.now());
 
     private final FakeMembershipReader memberships = new FakeMembershipReader();
     private final AtomicReference<Exception> resolvedException = new AtomicReference<>();

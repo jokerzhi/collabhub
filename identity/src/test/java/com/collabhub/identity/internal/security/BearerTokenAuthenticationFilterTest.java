@@ -2,6 +2,7 @@ package com.collabhub.identity.internal.security;
 
 import com.collabhub.identity.api.UserView;
 import com.collabhub.identity.internal.repository.UserAccountRepository;
+import com.collabhub.identity.internal.repository.UserSessionRepository;
 import com.collabhub.platform.error.BusinessException;
 import com.collabhub.platform.security.CurrentUser;
 import org.junit.jupiter.api.AfterEach;
@@ -22,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Bearer 认证过滤器的单元测试。使用真实 JWT 和轻量持久层假实现，
- * 覆盖匿名请求、有效令牌、无效令牌、用户已删除及上下文清理。
+ * 覆盖匿名请求、有效令牌、已吊销会话、无效令牌、用户已删除及上下文清理。
  *
  * @date 2026-12-18 15:23
  */
@@ -32,13 +33,14 @@ class BearerTokenAuthenticationFilterTest {
 
     private final JwtTokenIssuer tokens = new JwtTokenIssuer(SECRET, "collabhub-test", Duration.ofMinutes(15));
     private final FakeAccountRepository accounts = new FakeAccountRepository();
+    private final FakeSessionRepository sessions = new FakeSessionRepository();
     private final AtomicReference<Exception> resolvedException = new AtomicReference<>();
     private final HandlerExceptionResolver exceptionResolver = (request, response, handler, ex) -> {
         resolvedException.set(ex);
         return null;
     };
     private final BearerTokenAuthenticationFilter filter =
-            new BearerTokenAuthenticationFilter(tokens, accounts, exceptionResolver);
+            new BearerTokenAuthenticationFilter(tokens, accounts, sessions, exceptionResolver);
 
     @AfterEach
     void clearSecurityContext() {
@@ -49,7 +51,7 @@ class BearerTokenAuthenticationFilterTest {
     void authenticatesCurrentUserWithValidAccessToken() throws Exception {
         UserView user = new UserView(7L, "user@example.com", "测试用户", "PENDING", Instant.now());
         accounts.user = Optional.of(user);
-        String token = tokens.issue(7L, Instant.now()).token();
+        String token = tokens.issue(7L, 99L, Instant.now()).token();
         MockHttpServletRequest request = requestWithHeader("Bearer " + token);
         MockHttpServletResponse response = new MockHttpServletResponse();
         MockFilterChain chain = new MockFilterChain();
@@ -58,8 +60,29 @@ class BearerTokenAuthenticationFilterTest {
 
         assertThat(chain.getRequest()).isNotNull();
         assertThat(SecurityContextHolder.getContext().getAuthentication().getPrincipal())
-                .isEqualTo(new CurrentUser(user.id(), user.email(), user.displayName(), user.status(), user.createdAt()));
+                .isEqualTo(new CurrentUser(user.id(), 99L, user.email(), user.displayName(),
+                        user.status(), user.createdAt()));
         assertThat(SecurityContextHolder.getContext().getAuthentication().isAuthenticated()).isTrue();
+    }
+
+    @Test
+    void rejectsAccessTokenWhoseSessionHasBeenRevoked() throws Exception {
+        UserView user = new UserView(7L, "user@example.com", "测试用户", "PENDING", Instant.now());
+        accounts.user = Optional.of(user);
+        sessions.active = false;
+        String token = tokens.issue(7L, 99L, Instant.now()).token();
+        MockHttpServletRequest request = requestWithHeader("Bearer " + token);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(chain.getRequest()).isNull();
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        assertThat(resolvedException.get())
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getCode())
+                .isEqualTo("INVALID_ACCESS_TOKEN");
     }
 
     @Test
@@ -93,7 +116,7 @@ class BearerTokenAuthenticationFilterTest {
 
     @Test
     void rejectsTokenWhenUserNoLongerExists() throws Exception {
-        String token = tokens.issue(8L, Instant.now()).token();
+        String token = tokens.issue(8L, 100L, Instant.now()).token();
         MockHttpServletRequest request = requestWithHeader("Bearer " + token);
         MockHttpServletResponse response = new MockHttpServletResponse();
         MockFilterChain chain = new MockFilterChain();
@@ -127,6 +150,24 @@ class BearerTokenAuthenticationFilterTest {
         public Optional<UserView> findViewById(long id) {
             lookupCount++;
             return user;
+        }
+    }
+
+    private static final class FakeSessionRepository extends UserSessionRepository {
+        private boolean active = true;
+
+        private FakeSessionRepository() {
+            super((com.collabhub.identity.internal.mapper.UserSessionMapper) java.lang.reflect.Proxy.newProxyInstance(
+                    com.collabhub.identity.internal.mapper.UserSessionMapper.class.getClassLoader(),
+                    new Class<?>[]{com.collabhub.identity.internal.mapper.UserSessionMapper.class},
+                    (proxy, method, args) -> {
+                        throw new UnsupportedOperationException("单元测试不应访问数据库");
+                    }));
+        }
+
+        @Override
+        public boolean isActive(long sessionId, long userId, Instant now) {
+            return active;
         }
     }
 }

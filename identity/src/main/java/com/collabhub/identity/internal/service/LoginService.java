@@ -181,13 +181,12 @@ public class LoginService {
     private LoginResponse issueTokens(AuthRow user, ClientInfo client, Instant now) {
         accounts.markLoginSucceeded(user.id(), now);
 
-        JwtTokenIssuer.IssuedAccessToken access = jwtTokenIssuer.issue(user.id(), now);
         RefreshTokenFactory.RefreshToken refresh = refreshTokenFactory.issue();
-
-        sessions.insert(user.id(), refresh.hash(),
+        long sessionId = sessions.insert(user.id(), refresh.hash(),
                 client == null ? null : client.ipAddress(),
                 client == null ? null : client.userAgent(),
                 now, now.plus(refreshTtl));
+        JwtTokenIssuer.IssuedAccessToken access = jwtTokenIssuer.issue(user.id(), sessionId, now);
 
         log.info("登录成功 userId={} ip={}", user.id(), client == null ? "-" : client.ipAddress());
 

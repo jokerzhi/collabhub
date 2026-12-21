@@ -16,7 +16,8 @@
 - ✅ M2-5：创建工作空间，唯一 slug，创建者自动成为 OWNER（V2001）
 - ✅ M2-6：空间列表与切换，使用 `X-Workspace-Id` 建立经成员校验的当前空间上下文
 - ✅ M2-7：refresh token 一次性轮换；重放旧令牌时吊销该用户全部会话（V1002）
-- ⏳ 后续：邮箱验证、登出与改密、空间成员管理、项目、文档、附件和审计
+- ✅ M2-8：修改密码；校验旧密码，保留当前会话并立即吊销其他会话的 access/refresh token
+- ⏳ 后续：邮箱验证、登出、空间成员管理、项目、文档、附件和审计
 - 前端 Vue 3 从 M3 开始；M2 只交付 API
 
 ## 技术栈
@@ -112,11 +113,14 @@ curl http://localhost:8080/api/v1/system/info
 | POST | `/api/v1/identity/sessions` | 公开 | 登录，200 + 双令牌 |
 | POST | `/api/v1/identity/sessions/refresh` | refresh token | 一次性轮换双令牌；旧令牌重放时吊销全部会话 |
 | GET | `/api/v1/identity/users/me` | Bearer | 当前用户，200 |
+| POST | `/api/v1/identity/users/me/password` | Bearer | 修改密码，204；保留当前会话，吊销其他会话双令牌 |
 | POST | `/api/v1/workspaces` | Bearer | 创建工作空间，201，创建者为 OWNER |
 | GET | `/api/v1/workspaces` | Bearer | 返回当前用户加入的空间数组 |
 | GET | `/api/v1/workspaces/current` | Bearer + `X-Workspace-Id` | 返回当前选择的空间；缺少请求头 400，非成员 404 |
 | GET | `/api/v1/system/info` | 公开 | 应用、Java、数据库和迁移版本 |
 | GET | `/actuator/health` | 公开 | 健康检查 |
+
+修改密码需要提交 `currentPassword` 和 `newPassword`。access token 通过 `sid` 声明绑定数据库会话，认证时逐请求检查会话状态，因此其他会话被吊销后，其 access token 不需要等待 JWT 自然过期。完整字段、错误码和验收路径见 [修改密码接口契约](docs/api-change-password.md)。
 
 空间切换采用无状态方式：客户端保存用户选择的空间 ID，后续空间相关请求携带 `X-Workspace-Id`。服务端逐请求校验有效成员关系并建立 `WorkspaceContext`，请求结束后清理；不根据客户端提交的角色或空间名称授权。
 

@@ -1,6 +1,7 @@
 package com.collabhub.identity.internal.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.collabhub.identity.api.UserView;
 import com.collabhub.identity.internal.domain.UserStatus;
 import com.collabhub.identity.internal.entity.UserAccountEntity;
@@ -89,6 +90,24 @@ public class UserAccountRepository {
         entity.setUpdatedAt(utc(now));
 
         credentialMapper.insert(entity);
+    }
+
+    /** 修改密码时锁定凭证行，防止并发请求都通过旧密码校验后相互覆盖。 */
+    public Optional<String> findPasswordHashForUpdate(long userId) {
+        return Optional.ofNullable(credentialMapper.selectPasswordHashForUpdate(userId));
+    }
+
+    /** 更新已有 PASSWORD 凭证；改密不能新增第二种密码或影响将来的 OAuth 凭证。 */
+    public void updatePassword(long userId, String passwordHash, Instant now) {
+        int updated = credentialMapper.update(null, new LambdaUpdateWrapper<UserCredentialEntity>()
+                .eq(UserCredentialEntity::getUserId, userId)
+                .eq(UserCredentialEntity::getCredentialType, "PASSWORD")
+                .set(UserCredentialEntity::getPasswordHash, passwordHash)
+                .set(UserCredentialEntity::getPasswordUpdatedAt, utc(now))
+                .set(UserCredentialEntity::getUpdatedAt, utc(now)));
+        if (updated != 1) {
+            throw new IllegalStateException("密码凭证不存在或已被并发修改，userId=" + userId);
+        }
     }
 
     /** 按邮箱查用户 ID，主要给测试和后续登录用。 */

@@ -86,6 +86,21 @@ public class UserSessionRepository {
         return sessionMapper.revokeAllActive(userId, reason, utc(now));
     }
 
+    /** 改密时保留当前会话，只让其他设备的 access/refresh token 失效。 */
+    public int revokeOtherActive(long userId, long currentSessionId, String reason, Instant now) {
+        return sessionMapper.revokeOtherActive(userId, currentSessionId, reason, utc(now));
+    }
+
+    /** access token 每次认证都检查所属会话，确保改密或重放后的吊销立即生效。 */
+    public boolean isActive(long sessionId, long userId, Instant now) {
+        Long count = sessionMapper.selectCount(new LambdaQueryWrapper<UserSessionEntity>()
+                .eq(UserSessionEntity::getId, sessionId)
+                .eq(UserSessionEntity::getUserId, userId)
+                .isNull(UserSessionEntity::getRevokedAt)
+                .gt(UserSessionEntity::getExpiresAt, utc(now)));
+        return count == 1;
+    }
+
     private static UserSessionSnapshot toSnapshot(UserSessionEntity entity) {
         return new UserSessionSnapshot(entity.getId(), entity.getUserId(), entity.getIpAddress(),
                 entity.getUserAgent(), instant(entity.getExpiresAt()), instant(entity.getRevokedAt()),

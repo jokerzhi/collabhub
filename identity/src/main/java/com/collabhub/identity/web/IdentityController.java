@@ -1,10 +1,12 @@
 package com.collabhub.identity.web;
 
+import com.collabhub.identity.api.ChangePasswordRequest;
 import com.collabhub.identity.api.LoginRequest;
 import com.collabhub.identity.api.LoginResponse;
 import com.collabhub.identity.api.RegisterRequest;
 import com.collabhub.identity.api.RefreshSessionRequest;
 import com.collabhub.identity.api.UserView;
+import com.collabhub.identity.internal.service.ChangePasswordService;
 import com.collabhub.identity.internal.service.ClientInfo;
 import com.collabhub.identity.internal.service.LoginService;
 import com.collabhub.identity.internal.service.RefreshSessionService;
@@ -46,13 +48,16 @@ public class IdentityController {
     private final RegistrationService registrationService;
     private final LoginService loginService;
     private final RefreshSessionService refreshSessionService;
+    private final ChangePasswordService changePasswordService;
 
     public IdentityController(RegistrationService registrationService,
                               LoginService loginService,
-                              RefreshSessionService refreshSessionService) {
+                              RefreshSessionService refreshSessionService,
+                              ChangePasswordService changePasswordService) {
         this.registrationService = registrationService;
         this.loginService = loginService;
         this.refreshSessionService = refreshSessionService;
+        this.changePasswordService = changePasswordService;
     }
 
     /**
@@ -120,6 +125,23 @@ public class IdentityController {
     public ResponseEntity<UserView> currentUser(@AuthenticationPrincipal CurrentUser currentUser) {
         return ResponseEntity.ok(new UserView(currentUser.id(), currentUser.email(),
                 currentUser.displayName(), currentUser.status(), currentUser.createdAt()));
+    }
+
+    /**
+     * FR-AUTH-006：当前用户修改密码。
+     *
+     * <p>会话 ID 来自已经验签并查询数据库确认有效的 access token，客户端不能在请求体中
+     * 指定要保留的会话。成功返回 204，其他设备的双令牌立即失效。
+     *
+     * @param currentUser 当前认证用户及其会话
+     * @param request 旧密码和新密码
+     * @return 无响应体的 204
+     */
+    @PostMapping("/users/me/password")
+    public ResponseEntity<Void> changePassword(@AuthenticationPrincipal CurrentUser currentUser,
+                                               @Valid @RequestBody ChangePasswordRequest request) {
+        changePasswordService.changePassword(currentUser.id(), currentUser.sessionId(), request);
+        return ResponseEntity.noContent().build();
     }
 
     /**

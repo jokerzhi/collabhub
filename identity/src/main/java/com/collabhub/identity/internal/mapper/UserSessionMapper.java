@@ -52,4 +52,15 @@ public interface UserSessionMapper extends BaseMapper<UserSessionEntity> {
     int revokeAllActive(@Param("userId") long userId,
                         @Param("reason") String reason,
                         @Param("now") LocalDateTime now);
+
+    /** 修改密码：仅吊销其他设备，保留发起操作的当前会话。 */
+    @Update("""
+            UPDATE user_session
+            SET revoked_at = #{now}, revoke_reason = #{reason}
+            WHERE user_id = #{userId} AND id <> #{currentSessionId} AND revoked_at IS NULL
+            """)
+    int revokeOtherActive(@Param("userId") long userId,
+                          @Param("currentSessionId") long currentSessionId,
+                          @Param("reason") String reason,
+                          @Param("now") LocalDateTime now);
 }

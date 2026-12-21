@@ -2,6 +2,7 @@ package com.collabhub.identity.internal.security;
 
 import com.collabhub.identity.api.UserView;
 import com.collabhub.identity.internal.repository.UserAccountRepository;
+import com.collabhub.identity.internal.repository.UserSessionRepository;
 import com.collabhub.platform.error.BusinessException;
 import com.collabhub.platform.security.CurrentUser;
 import io.jsonwebtoken.JwtException;
@@ -21,6 +22,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.List;
 
 import static java.util.Objects.requireNonNull;
@@ -44,14 +46,17 @@ public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenIssuer tokens;
     private final UserAccountRepository accounts;
+    private final UserSessionRepository sessions;
     private final HandlerExceptionResolver exceptionResolver;
 
     public BearerTokenAuthenticationFilter(JwtTokenIssuer tokens,
                                            UserAccountRepository accounts,
+                                           UserSessionRepository sessions,
                                            @Qualifier("handlerExceptionResolver")
                                            HandlerExceptionResolver exceptionResolver) {
         this.tokens = requireNonNull(tokens);
         this.accounts = requireNonNull(accounts);
+        this.sessions = requireNonNull(sessions);
         this.exceptionResolver = requireNonNull(exceptionResolver);
     }
 
@@ -66,6 +71,7 @@ public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
         }
 
         UserView user;
+        JwtTokenIssuer.AccessTokenClaims claims;
         try {
             if (!authorization.startsWith(BEARER_PREFIX)
                     || !StringUtils.hasText(authorization.substring(BEARER_PREFIX.length()))) {
@@ -73,8 +79,11 @@ public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
             }
 
             String token = authorization.substring(BEARER_PREFIX.length());
-            long userId = tokens.verifyAndGetUserId(token);
-            user = accounts.findViewById(userId).orElseThrow(BearerTokenAuthenticationFilter::invalidAccessToken);
+            claims = tokens.verifyAndGetClaims(token);
+            if (!sessions.isActive(claims.sessionId(), claims.userId(), Instant.now())) {
+                throw invalidAccessToken();
+            }
+            user = accounts.findViewById(claims.userId()).orElseThrow(BearerTokenAuthenticationFilter::invalidAccessToken);
 
             // PENDING 与 ACTIVE 都能使用基础接口；封禁或注销后，即使旧 token 未过期也不能继续访问。
             if (!"PENDING".equals(user.status()) && !"ACTIVE".equals(user.status())) {
@@ -88,7 +97,7 @@ public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
 
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         CurrentUser currentUser = new CurrentUser(
-                user.id(), user.email(), user.displayName(), user.status(), user.createdAt());
+                user.id(), claims.sessionId(), user.email(), user.displayName(), user.status(), user.createdAt());
         context.setAuthentication(new UsernamePasswordAuthenticationToken(currentUser, null, List.of()));
         SecurityContextHolder.setContext(context);
 

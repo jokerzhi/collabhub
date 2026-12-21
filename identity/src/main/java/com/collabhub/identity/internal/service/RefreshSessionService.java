@@ -91,7 +91,7 @@ public class RefreshSessionService {
                 session.userAgent(), now, now.plus(refreshTtl));
         sessions.markRotated(session.id(), nextSessionId, now);
 
-        JwtTokenIssuer.IssuedAccessToken access = jwtTokenIssuer.issue(user.id(), now);
+        JwtTokenIssuer.IssuedAccessToken access = jwtTokenIssuer.issue(user.id(), nextSessionId, now);
         return new LoginResponse(access.token(), nextRefresh.raw(), "Bearer",
                 jwtTokenIssuer.accessTtl().toSeconds(), user);
     }
