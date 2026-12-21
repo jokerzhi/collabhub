@@ -24,6 +24,7 @@
 - ✅ M2-10：项目分页列表（`GET /api/v1/projects`；统一 `page/size/total/records`；稳定排序 + 空页 + GUEST 空列表）
 - ✅ M2-11：项目详情（`GET /api/v1/projects/{projectId}`；当前空间 + 软删除过滤 + 跨项目空间/GUEST 404）
 - `document` 仍只有包声明，没有业务代码
+- M2 收尾按 [10 批次实施计划](docs/superpowers/plans/2026-12-21-m2-completion-in-10-batches.md) 执行，下一批为 M2-12 / FR-PRJ-001、FR-PRJ-002
 
 ---
 
