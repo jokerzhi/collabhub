@@ -3,6 +3,8 @@ package com.collabhub.workspace.internal.service;
 import com.collabhub.platform.api.PageQuery;
 import com.collabhub.platform.api.PageResponse;
 import com.collabhub.platform.error.BusinessException;
+import com.collabhub.platform.project.ProjectAccess;
+import com.collabhub.platform.project.ProjectAccessPort;
 import com.collabhub.platform.workspace.WorkspaceContext;
 import com.collabhub.platform.workspace.WorkspaceContextHolder;
 import com.collabhub.workspace.api.CreateProjectRequest;
@@ -31,7 +33,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ProjectServiceTest {
 
     private final FakeProjectRepository projects = new FakeProjectRepository();
-    private final ProjectService service = new ProjectService(projects);
+    private final FakeAccessPort access = new FakeAccessPort();
+    private final ProjectService service = new ProjectService(projects, access);
 
     @AfterEach
     void clearWorkspaceContext() {
@@ -99,7 +102,7 @@ class ProjectServiceTest {
         ProjectView project = new ProjectView(3L, 7L, "项目", "", "📁", "#4F46E5", 8L, now, now);
         projects.page = new PageResponse<>(2, 2, 3L, List.of(project));
 
-        PageResponse<ProjectView> result = service.list(new PageQuery(2, 2));
+        PageResponse<ProjectView> result = service.list(8L, new PageQuery(2, 2));
 
         assertThat(result).isEqualTo(projects.page);
         assertThat(projects.listWorkspaceId).isEqualTo(7L);
@@ -108,14 +111,15 @@ class ProjectServiceTest {
     }
 
     @Test
-    void returnsEmptyPageToGuestWithoutQueryingProjects() {
+    void returnsAuthorizedPageToGuest() {
         selectWorkspace("GUEST");
+        projects.page = new PageResponse<>(1, 20, 0L, List.of());
 
-        PageResponse<ProjectView> result = service.list(new PageQuery(1, 20));
+        PageResponse<ProjectView> result = service.list(8L, new PageQuery(1, 20));
 
         assertThat(result.total()).isZero();
         assertThat(result.records()).isEmpty();
-        assertThat(projects.listLookupCount).isZero();
+        assertThat(projects.listLookupCount).isEqualTo(1);
     }
 
     @Test
@@ -125,7 +129,7 @@ class ProjectServiceTest {
         ProjectView project = new ProjectView(3L, 7L, "项目", "", "📁", "#4F46E5", 8L, now, now);
         projects.detail = Optional.of(project);
 
-        ProjectView result = service.get("3");
+        ProjectView result = service.get(8L, "3");
 
         assertThat(result).isEqualTo(project);
         assertThat(projects.detailWorkspaceId).isEqualTo(7L);
@@ -136,7 +140,7 @@ class ProjectServiceTest {
     void hidesMissingProjectWithStableNotFoundCode() {
         selectWorkspace("OWNER");
 
-        assertThatThrownBy(() -> service.get("99"))
+        assertThatThrownBy(() -> service.get(8L, "99"))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getCode())
                 .isEqualTo("PROJECT_NOT_FOUND");
@@ -146,7 +150,7 @@ class ProjectServiceTest {
     void hidesProjectFromGuestWithoutQueryingById() {
         selectWorkspace("GUEST");
 
-        assertThatThrownBy(() -> service.get("3"))
+        assertThatThrownBy(() -> service.get(8L, "3"))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getCode())
                 .isEqualTo("PROJECT_NOT_FOUND");
@@ -158,7 +162,7 @@ class ProjectServiceTest {
     void rejectsMalformedProjectIdBeforeQuerying() {
         selectWorkspace("OWNER");
 
-        assertThatThrownBy(() -> service.get("not-a-number"))
+        assertThatThrownBy(() -> service.get(8L, "not-a-number"))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getCode())
                 .isEqualTo("INVALID_PROJECT_ID");
@@ -168,6 +172,22 @@ class ProjectServiceTest {
 
     private static void selectWorkspace(String role) {
         WorkspaceContextHolder.set(new WorkspaceContext(7L, role));
+    }
+
+    private static final class FakeAccessPort implements ProjectAccessPort {
+        @Override
+        public Optional<ProjectAccess> findAccess(long workspaceId, long projectId, long userId) {
+            String role = WorkspaceContextHolder.require().role();
+            if ("GUEST".equals(role)) {
+                return Optional.empty();
+            }
+            return Optional.of(new ProjectAccess(workspaceId, projectId, role));
+        }
+
+        @Override
+        public Optional<ProjectAccess> findAccessIncludingDeleted(long workspaceId, long projectId, long userId) {
+            return findAccess(workspaceId, projectId, userId);
+        }
     }
 
     private static final class FakeProjectRepository extends ProjectRepository {
@@ -217,6 +237,11 @@ class ProjectServiceTest {
             listPage = query.page();
             listSize = query.size();
             return page;
+        }
+
+        @Override
+        public PageResponse<ProjectView> findAuthorizedPage(long workspaceId, long userId, PageQuery query) {
+            return findActivePage(workspaceId, query);
         }
 
         @Override
