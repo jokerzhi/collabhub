@@ -1,6 +1,7 @@
 package com.collabhub.workspace.internal.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.collabhub.platform.api.PageQuery;
 import com.collabhub.platform.api.PageResponse;
@@ -90,6 +91,56 @@ public class ProjectRepository {
                 .eq(ProjectEntity::getWorkspaceId, workspaceId)
                 .isNull(ProjectEntity::getDeletedAt));
         return Optional.ofNullable(entity).map(this::toView);
+    }
+
+    /** 仅供恢复授权和恢复操作使用。 */
+    public Optional<ProjectView> findByIdIncludingDeleted(long workspaceId, long projectId) {
+        ProjectEntity entity = projectMapper.selectOne(new LambdaQueryWrapper<ProjectEntity>()
+                .eq(ProjectEntity::getId, projectId)
+                .eq(ProjectEntity::getWorkspaceId, workspaceId));
+        return Optional.ofNullable(entity).map(this::toView);
+    }
+
+    public Optional<ProjectView> updateActive(long workspaceId, long projectId, String name, String description,
+                                              String icon, String color, Instant now) {
+        int updated = projectMapper.update(null, new LambdaUpdateWrapper<ProjectEntity>()
+                .eq(ProjectEntity::getId, projectId)
+                .eq(ProjectEntity::getWorkspaceId, workspaceId)
+                .isNull(ProjectEntity::getDeletedAt)
+                .set(name != null, ProjectEntity::getName, name)
+                .set(description != null, ProjectEntity::getDescription, description)
+                .set(icon != null, ProjectEntity::getIcon, icon)
+                .set(color != null, ProjectEntity::getColor, color)
+                .set(ProjectEntity::getUpdatedAt, utc(now)));
+        return updated == 1 ? findActiveById(workspaceId, projectId) : Optional.empty();
+    }
+
+    public int softDeleteActive(long workspaceId, long projectId, Instant now) {
+        return projectMapper.update(null, new LambdaUpdateWrapper<ProjectEntity>()
+                .eq(ProjectEntity::getId, projectId)
+                .eq(ProjectEntity::getWorkspaceId, workspaceId)
+                .isNull(ProjectEntity::getDeletedAt)
+                .set(ProjectEntity::getDeletedAt, utc(now))
+                .set(ProjectEntity::getUpdatedAt, utc(now)));
+    }
+
+    public Optional<ProjectView> restoreDeleted(long workspaceId, long projectId, Instant now) {
+        int updated = projectMapper.update(null, new LambdaUpdateWrapper<ProjectEntity>()
+                .eq(ProjectEntity::getId, projectId)
+                .eq(ProjectEntity::getWorkspaceId, workspaceId)
+                .isNotNull(ProjectEntity::getDeletedAt)
+                .set(ProjectEntity::getDeletedAt, null)
+                .set(ProjectEntity::getUpdatedAt, utc(now)));
+        return updated == 1 ? findActiveById(workspaceId, projectId) : Optional.empty();
+    }
+
+    /** GUEST 只读取显式授权项目，member 软删除同样参与过滤。 */
+    public PageResponse<ProjectView> findAuthorizedPage(long workspaceId, long userId, PageQuery query) {
+        long offset = (long) (query.page() - 1) * query.size();
+        long total = projectMapper.countAuthorizedByWorkspace(workspaceId, userId);
+        return new PageResponse<>(query.page(), query.size(), total,
+                projectMapper.selectAuthorizedPage(workspaceId, userId, offset, query.size())
+                        .stream().map(this::toView).toList());
     }
 
     private ProjectView toView(ProjectEntity entity) {
