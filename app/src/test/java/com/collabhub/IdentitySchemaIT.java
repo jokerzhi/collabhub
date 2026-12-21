@@ -19,14 +19,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 邮箱唯一、凭证唯一、会话令牌唯一、字符集支持 emoji。
  * 这些约束一旦缺失，代码层面的 bug 会变成数据层面的脏数据。
  *
- * <p>用 {@link SpringBootTest.WebEnvironment#NONE}，不启动 Tomcat —— 这里只关心数据库，
- * 起 Web 容器纯属浪费 3 秒。
+ * <p>启动完整 Servlet 上下文：应用包含依赖 MVC HandlerExceptionResolver 的认证过滤器，
+ * 裁剪 Web 环境会掩盖真实装配要求，导致数据库测试在 Tomcat 之前失败。
  *
  * @date 2026-10-25 15:54
  */
 @Testcontainers
 @SpringBootTest(properties = "spring.profiles.active=test", classes = CollabHubApplication.class,
-        webEnvironment = SpringBootTest.WebEnvironment.NONE)
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class IdentitySchemaIT {
 
     @Container

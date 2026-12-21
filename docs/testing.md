@@ -237,7 +237,7 @@ Spring 建数据源之前先问容器「你的 URL 是什么」。**删掉这段
 | `application == "collabhub"` | 配置读到了 |
 | `javaVersion` 以 `25` 开头 | 跑的是 JDK 25 |
 | `database` 含 `8.0` | 真连上 MySQL |
-| `schemaVersion == "1"` | Flyway 执行了 V1 |
+| `schemaVersion` 为当前最高迁移版本 | Flyway 执行了全部迁移；新增迁移时同步该预期 |
 | `settings` 含 `app.timezone` | 迁移里的 INSERT 真落库了 |
 
 这叫**一条断言一个层次**。挂了不用猜——看哪条红就知道断在哪层：
