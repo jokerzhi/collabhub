@@ -1,5 +1,7 @@
 package com.collabhub.workspace.internal.service;
 
+import com.collabhub.platform.api.PageQuery;
+import com.collabhub.platform.api.PageResponse;
 import com.collabhub.platform.error.BusinessException;
 import com.collabhub.platform.workspace.WorkspaceContext;
 import com.collabhub.platform.workspace.WorkspaceContextHolder;
@@ -11,12 +13,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 
 import static java.util.Objects.requireNonNull;
 
 /**
- * FR-PRJ-001：在当前空间中创建项目。
+ * FR-PRJ-001：在当前空间中创建和分页读取项目。
  *
  * <p>空间上下文由 WorkspaceContextFilter 根据数据库成员关系建立，本类只信任其中的
  * workspaceId 和 role，不读取请求体中的租户或角色。只有 OWNER、ADMIN、MEMBER 可写；
@@ -59,6 +62,22 @@ public class ProjectService {
                 : request.color().toUpperCase(Locale.ROOT);
 
         return projects.insert(context.workspaceId(), userId, name, description, icon, color, Instant.now());
+    }
+
+    /**
+     * 分页读取当前空间项目。
+     *
+     * <p>GUEST 在项目成员授权实现前得到空页，避免把空间内全部项目暴露给只读访客。
+     * 对未知角色也默认返回空页；FR-PRJ-002 实现后应把 GUEST 分支替换为授权项目查询。
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<ProjectView> list(PageQuery query) {
+        requireNonNull(query);
+        WorkspaceContext context = WorkspaceContextHolder.require();
+        return switch (context.role()) {
+            case "OWNER", "ADMIN", "MEMBER" -> projects.findActivePage(context.workspaceId(), query);
+            default -> new PageResponse<>(query.page(), query.size(), 0L, List.of());
+        };
     }
 
     private static void requireWritableRole(String role) {

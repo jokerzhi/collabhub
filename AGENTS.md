@@ -21,6 +21,7 @@
 - ✅ M2-7：refresh token 一次性轮换与重放全量吊销（`V1002`；`POST /api/v1/identity/sessions/refresh`）
 - ✅ M2-8：修改密码（`POST /api/v1/identity/users/me/password`；校验旧密码；access token 绑定会话；保留当前会话并立即吊销其他会话双令牌）
 - ✅ M2-9：创建项目（`V2002`；`POST /api/v1/projects`；空间上下文 + OWNER/ADMIN/MEMBER 可写 + GUEST 403 + 跨空间 404）
+- ✅ M2-10：项目分页列表（`GET /api/v1/projects`；统一 `page/size/total/records`；稳定排序 + 空页 + GUEST 空列表）
 - `document` 仍只有包声明，没有业务代码
 
 ---
@@ -144,7 +145,7 @@ com.collabhub
 - `total` 是符合条件的总记录数；`records` 是当前页数据，没有数据时返回 `[]`，不返回 `null`
 - 查询必须有稳定排序，并尽可能用唯一 `id` 作为最后排序条件，避免翻页时重复或漏数据
 - 非法分页参数返回 `400 VALIDATION_FAILED`；超出末页时正常返回空 `records`
-- 第一个分页接口出现时再启用 MyBatis-Plus `PaginationInnerInterceptor`，并补总数、空页和边界测试
+- 第一个分页接口已在 M2-10 启用 MyBatis-Plus `PaginationInnerInterceptor`；统一使用 `PageQuery` / `PageResponse`，并补总数、空页和边界测试
 
 ### 配置环境与密钥
 

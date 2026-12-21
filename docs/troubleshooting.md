@@ -248,6 +248,15 @@ docker logs ch-redis --tail 100        # 直接看容器
 | **修法** | 公共配置设置 `spring.flyway.out-of-order: true`；只允许未执行的新脚本补入，不修改历史脚本，checksum 校验仍开启 |
 | **验证** | 迁移表中新增 V1002 且 `success=1`；系统信息中的最高版本仍可为 V2001，它不是“最近执行版本” |
 
+### 5.13 MyBatis-Plus 分页拦截器编译时找不到类
+
+| | |
+|---|---|
+| **现象** | 引入 `PaginationInnerInterceptor` 后编译报 `找不到符号`，但 `mybatis-plus-extension` 已在依赖树中 |
+| **原因** | MyBatis-Plus 3.5.9 起将 JSqlParser 相关能力拆成独立构件；starter 和 extension 不再单独提供分页 SQL 解析所需类 |
+| **修法** | 在 `app` 增加与 `${mybatis-plus.version}` 同版本的 `com.baomidou:mybatis-plus-jsqlparser`，不要自行下载来源不明的 jar |
+| **验证** | `mvn test` 编译通过；真实分页请求返回正确 `total` 和当前页 `records`，`size=101` 仍由 `PageQuery` 返回 400 |
+
 ---
 
 ## 6. 两个完整案例

@@ -1,5 +1,7 @@
 package com.collabhub.workspace.web;
 
+import com.collabhub.platform.api.PageQuery;
+import com.collabhub.platform.api.PageResponse;
 import com.collabhub.platform.security.CurrentUser;
 import com.collabhub.workspace.api.CreateProjectRequest;
 import com.collabhub.workspace.api.ProjectView;
@@ -7,9 +9,11 @@ import com.collabhub.workspace.internal.service.ProjectService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
@@ -19,8 +23,8 @@ import static java.util.Objects.requireNonNull;
 /**
  * 项目资源的 HTTP 接口。
  *
- * <p>控制器只负责 Bean Validation、读取认证用户和组装 201 响应。项目必须属于
- * X-Workspace-Id 指定的当前空间，具体校验和写入全部由 ProjectService 完成。
+ * <p>控制器只负责参数解析、Bean Validation、读取认证用户和组装响应。项目必须属于
+ * X-Workspace-Id 指定的当前空间，具体校验和持久化全部由 ProjectService 完成。
  *
  * @date 2026-12-21 14:23
  */
@@ -32,6 +36,20 @@ public class ProjectController {
 
     public ProjectController(ProjectService projects) {
         this.projects = requireNonNull(projects);
+    }
+
+    /**
+     * FR-PRJ-001：分页读取当前空间项目。
+     *
+     * @param page 从 1 开始的页码，默认 1
+     * @param size 每页数量，默认 20，最大 100
+     * @return 统一 page、size、total、records 分页结构
+     */
+    @GetMapping
+    public ResponseEntity<PageResponse<ProjectView>> list(
+            @RequestParam(defaultValue = "1") String page,
+            @RequestParam(defaultValue = "20") String size) {
+        return ResponseEntity.ok(projects.list(PageQuery.parse(page, size)));
     }
 
     /**

@@ -1,5 +1,9 @@
 package com.collabhub.workspace.internal.repository;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.collabhub.platform.api.PageQuery;
+import com.collabhub.platform.api.PageResponse;
 import com.collabhub.workspace.api.ProjectView;
 import com.collabhub.workspace.internal.entity.ProjectEntity;
 import com.collabhub.workspace.internal.mapper.ProjectMapper;
@@ -52,6 +56,35 @@ public class ProjectRepository {
         }
         return new ProjectView(entity.getId(), workspaceId, name, description, icon, color,
                 createdBy, now, now);
+    }
+
+    /**
+     * 分页读取当前空间的未删除项目。
+     *
+     * <p>租户和软删除条件先限定数据范围，再以创建时间和唯一 ID 倒序保证翻页稳定。
+     * Page 是 MyBatis 类型，只在本方法内部使用，返回前转换为平台统一分页 DTO。
+     */
+    public PageResponse<ProjectView> findActivePage(long workspaceId, PageQuery query) {
+        Page<ProjectEntity> result = projectMapper.selectPage(
+                new Page<>(query.page(), query.size()),
+                new LambdaQueryWrapper<ProjectEntity>()
+                        .eq(ProjectEntity::getWorkspaceId, workspaceId)
+                        .isNull(ProjectEntity::getDeletedAt)
+                        .orderByDesc(ProjectEntity::getCreatedAt)
+                        .orderByDesc(ProjectEntity::getId));
+
+        return new PageResponse<>(query.page(), query.size(), result.getTotal(),
+                result.getRecords().stream().map(this::toView).toList());
+    }
+
+    private ProjectView toView(ProjectEntity entity) {
+        return new ProjectView(entity.getId(), entity.getWorkspaceId(), entity.getName(),
+                entity.getDescription(), entity.getIcon(), entity.getColor(), entity.getCreatedBy(),
+                instant(entity.getCreatedAt()), instant(entity.getUpdatedAt()));
+    }
+
+    private static Instant instant(LocalDateTime value) {
+        return value.toInstant(ZoneOffset.UTC);
     }
 
     private static LocalDateTime utc(Instant instant) {
