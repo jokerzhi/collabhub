@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @date 2026-12-21 15:32
  */
 @Testcontainers
-@SpringBootTest(classes = CollabHubApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(properties = "spring.profiles.active=test", classes = CollabHubApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ProjectMemberIT {
 
     private static final String PASSWORD = "Passw0rd!";

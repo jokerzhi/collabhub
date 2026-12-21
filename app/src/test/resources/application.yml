@@ -1,4 +1,0 @@
-spring:
-  profiles:
-    # 测试类路径优先使用本文件，确保本地和 CI 都落在 test 环境而不是开发配置
-    active: test

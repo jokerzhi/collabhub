@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @date 2026-12-18 15:53
  */
 @Testcontainers
-@SpringBootTest(classes = CollabHubApplication.class,
+@SpringBootTest(properties = "spring.profiles.active=test", classes = CollabHubApplication.class,
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class RefreshSessionIT {
 
