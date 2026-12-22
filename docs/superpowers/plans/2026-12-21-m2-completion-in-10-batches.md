@@ -11,6 +11,7 @@
 ## Global Constraints
 
 - 每批必须对应本文指定的需求编号，提交信息使用 `feat(<编号>): <说明>`。
+- 所有代码提交直接在 main 分支完成，不创建功能分支或 worktree，不做分支合并。
 - 每批先写 `*Test` 和 `*IT`，运行并确认因功能缺失失败后才能写生产代码。
 - 每批必须执行 `JAVA_HOME='D:\工具\jdk-25.0.5.1+2' ./mvnw.cmd test`，全部测试通过后才能提交。
 - 每批必须执行 `package -DskipTests`、真实启动和契约验收；CI 的 `mvn verify` 必须全绿。
