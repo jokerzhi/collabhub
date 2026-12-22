@@ -94,27 +94,27 @@ Expected: 全部通过。真实 HTTP 验证：OWNER 创建项目并加入第二�
 - Consumes: 注册产生的 PENDING 用户和本地 SMTP 配置。
 - Produces: `MailGateway.send(MailMessage message)`；`EmailVerificationService.sendVerification(long userId)`、`confirm(String rawToken)`、`resend(String email)`。`IdentityPort.isVerified(long userId)` 和 `findVerifiedUserId(String email)` 供 workspace 校验邀请者与接受者，避免业务模块互相 import。
 
-- [ ] **Step 1: 写邮件和令牌失败测试**
+- [x] **Step 1: 写邮件和令牌失败测试**
 
 覆盖注册后产生一封验证邮件、数据库只存 SHA-256 哈希、链接 24 小时过期、确认后状态 ACTIVE、一次性令牌重放返回 410、过期返回 410、重发使旧令牌失效、响应不泄露账号是否存在。契约固定 `POST /api/v1/identity/email-verification/confirm` 和 `/resend`。
 
-- [ ] **Step 2: 确认 RED**
+- [x] **Step 2: 确认 RED**
 
 Run: `./mvnw.cmd -pl identity -am test -Dtest=EmailVerificationServiceTest -Dsurefire.failIfNoSpecifiedTests=false`
 
-Expected: FAIL，邮件网关和验证服务不存在。
+Expected: FAIL，邮件网关和验证服务不存在。实际以 21 个缺少新类型/方法的编译错误确认 RED；实现后 7 个业务测试通过。
 
-- [ ] **Step 3: 配置本机 Mailpit 并实现**
+- [x] **Step 3: 配置本机 Mailpit 并实现**
 
-Mailpit 和运行数据放在 `D:\工具` 下；SMTP 地址本机为 `127.0.0.1:1025`，Web 查看端口为 `8025`。生产只读取 `MAIL_HOST / MAIL_PORT / MAIL_USERNAME / MAIL_PASSWORD / MAIL_FROM`。验证令牌使用至少 256 位随机数，数据库只保存哈希、过期和消费时间；邮件发送失败时注册数据保留并记录可重试事件，不回传令牌。
+Mailpit v1.35.1 和运行数据放在 `D:\工具\mailpit`；SMTP 地址本机为 `127.0.0.1:1025`，Web 查看端口为 `8025`。生产只读取 `MAIL_HOST / MAIL_PORT / MAIL_USERNAME / MAIL_PASSWORD / MAIL_FROM`，验证页面地址读取 `MAIL_VERIFICATION_URL`。验证令牌使用 256 位随机数，数据库只保存哈希、过期和消费时间；邮件在注册事务提交后发送，失败保留账号和 FAILED 重试记录，不回传令牌。
 
-- [ ] **Step 4: 自动化和真实邮件验收**
+- [x] **Step 4: 自动化和真实邮件验收**
 
-Run: `./mvnw.cmd test`
+Run: `./mvnw.cmd clean test`
 
-Expected: 全部通过。通过真实注册请求后在 Mailpit 中读取邮件链接，确认返回 200，用户状态 ACTIVE；第二次确认返回 410；构造 24 小时前的令牌验证过期；Mailpit 中不出现密码或 access token。
+Expected: 全部通过。实际 69 项通过。真实注册与重发均在 Mailpit 取得邮件；旧令牌和新令牌重放均返回 410，新令牌确认后 ACTIVE；25 小时前令牌返回 410；SMTP 停止时注册保留 FAILED 记录，恢复后重发并验证成功；邮件不包含密码或 access token。
 
-- [ ] **Step 5: 文档、提交和推送**
+- [x] **Step 5: 文档、提交和推送**
 
 更新环境基线、邮件配置、接口契约和排障文档；提交 `feat(AUTH-002): 实现邮箱验证与 SMTP 邮件`，推送并检查 CI。
 

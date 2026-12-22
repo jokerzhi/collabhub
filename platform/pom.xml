@@ -31,6 +31,11 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-jdbc</artifactId>
     </dependency>
+    <!-- M2-13：SMTP 由 platform 适配，业务模块只依赖 MailGateway -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-mail</artifactId>
+    </dependency>
 
     <!-- 链路追踪门面，具体导出器在 M5 接 Tempo -->
     <dependency>

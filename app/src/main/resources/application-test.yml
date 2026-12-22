@@ -1,3 +1,19 @@
+spring:
+  mail:
+    host: 127.0.0.1
+    port: 1025
+    properties:
+      mail.smtp:
+        auth: false
+        starttls.enable: false
+
+app:
+  mail:
+    from: test@collabhub.local
+    verification-url: http://localhost:5173/verify-email
+    # CI 不依赖本机 SMTP；邮件行为由 EmailVerificationIT 的可检查网关覆盖
+    delivery-enabled: false
+
 mybatis-plus:
   configuration:
     # 集成测试失败时需要看到迁移和业务 SQL；测试结束后不持久化这些日志

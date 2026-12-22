@@ -21,7 +21,8 @@
 - ✅ M2-10：项目分页列表；统一分页格式、稳定排序、空页和 GUEST 数据隔离
 - ✅ M2-11：项目详情；当前空间查询、软删除过滤、跨项目空间和 GUEST 访问隐藏
 - ✅ M2-12：项目修改/删除/恢复与项目成员；READER/WRITER/MANAGER 和 GUEST 项目授权（V2003）
-- ⏳ 下一批：M2-13 / FR-AUTH-002 邮箱验证与 SMTP
+- ✅ M2-13：SMTP 与邮箱验证；注册邮件、24 小时一次性哈希令牌、确认与防枚举重发（V1003）
+- ⏳ 下一批：M2-14 / FR-WS-003 空间邀请与成员管理
 - 前端 Vue 3 从 M3 开始；M2 只交付 API
 - M2 剩余功能已拆为 [10 个可独立验收的开发批次](docs/superpowers/plans/2026-12-21-m2-completion-in-10-batches.md)（M2-12 至 M2-21）
 
@@ -36,6 +37,7 @@
 | 持久层 | MyBatis-Plus | 见 ADR-0005 |
 | 迁移 | Flyway | 所有表结构变更可追溯 |
 | 认证 | Spring Security + JJWT + Argon2id | 无状态 Bearer access token |
+| 邮件 | Spring SMTP + 本机 Mailpit | 验证邮件；本地 Web 查看端口 8025 |
 | 错误 | RFC 9457 ProblemDetail | 见 ADR-0004 |
 | 前端 | Vue 3 + TypeScript + Vite | M3 开始 |
 | 测试 | JUnit 5 + Testcontainers + ArchUnit | 集成测试连真实 MySQL，架构规则可断言 |
@@ -62,6 +64,7 @@ collabhub/
 
 - JDK 25
 - MySQL 8，已创建 `collabhub` 数据库和应用账号
+- Mailpit（本地 SMTP 与邮件查看），安装和启动命令见环境基线
 - Maven 无需单独安装，使用仓库自带的 `mvnw`
 
 本机已安装到 `D:\工具`，MySQL 服务名为 `CollabHubMySQL8`。详细路径和配置见 [环境基线](docs/environment.md)。
@@ -108,7 +111,7 @@ curl http://localhost:8080/api/v1/system/info
 | 测试 | `application-test.yml` | 集成测试显式激活 `test`，降低追踪采样 |
 | 生产 | `application-prod.yml` | 强制外部传入数据库、JWT 和 CORS 配置 |
 
-通过 `SPRING_PROFILES_ACTIVE` 切换环境。生产必须显式设置为 `prod`，并提供 `DB_URL`、`DB_USER`、`DB_PASSWORD`、`JWT_SECRET`、`APP_CORS_ALLOWED_ORIGINS`。真实密钥不得提交到 Git。
+通过 `SPRING_PROFILES_ACTIVE` 切换环境。生产必须显式设置为 `prod`，并提供 `DB_URL`、`DB_USER`、`DB_PASSWORD`、`JWT_SECRET`、`APP_CORS_ALLOWED_ORIGINS`、`MAIL_HOST`、`MAIL_PORT`、`MAIL_USERNAME`、`MAIL_PASSWORD`、`MAIL_FROM`、`MAIL_VERIFICATION_URL`。真实密钥不得提交到 Git。
 
 ## 已实现 API
 
@@ -119,6 +122,8 @@ curl http://localhost:8080/api/v1/system/info
 | POST | `/api/v1/identity/sessions/refresh` | refresh token | 一次性轮换双令牌；旧令牌重放时吊销全部会话 |
 | GET | `/api/v1/identity/users/me` | Bearer | 当前用户，200 |
 | POST | `/api/v1/identity/users/me/password` | Bearer | 修改密码，204；保留当前会话，吊销其他会话双令牌 |
+| POST | `/api/v1/identity/email-verification/confirm` | 公开 + 验证令牌 | 确认邮箱，200；无效/过期/重放 410 |
+| POST | `/api/v1/identity/email-verification/resend` | 公开 | 重发验证邮件，202；不泄露账号是否存在 |
 | POST | `/api/v1/workspaces` | Bearer | 创建工作空间，201，创建者为 OWNER |
 | GET | `/api/v1/workspaces` | Bearer | 返回当前用户加入的空间数组 |
 | GET | `/api/v1/workspaces/current` | Bearer + `X-Workspace-Id` | 返回当前选择的空间；缺少请求头 400，非成员 404 |
@@ -133,6 +138,8 @@ curl http://localhost:8080/api/v1/system/info
 | GET | `/actuator/health` | 公开 | 健康检查 |
 
 修改密码需要提交 `currentPassword` 和 `newPassword`。access token 通过 `sid` 声明绑定数据库会话，认证时逐请求检查会话状态，因此其他会话被吊销后，其 access token 不需要等待 JWT 自然过期。完整字段、错误码和验收路径见 [修改密码接口契约](docs/api-change-password.md)。
+
+注册事务提交后发送验证邮件。令牌采用 256 位随机数，数据库只存 SHA-256 哈希，24 小时后过期且只能使用一次；重发使旧令牌失效，未知邮箱与已验证邮箱返回相同的 202。SMTP 失败保留账号和 FAILED 重试记录。完整契约见 [邮箱验证接口](docs/api-email-verification.md)。
 
 创建项目需要提交 `name`，可选 `description`、`icon`、`color`。`workspaceId` 和 `createdBy` 由服务端从已验证的空间及认证上下文生成；OWNER、ADMIN、MEMBER 可创建，GUEST 返回 403。完整字段、默认值、错误码和验收路径见 [创建项目接口契约](docs/api-create-project.md)。
 

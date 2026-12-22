@@ -140,6 +140,41 @@ public class UserAccountRepository {
                 e.getId(), e.getEmail(), e.getDisplayName(), e.getStatus(), instant(e.getCreatedAt())));
     }
 
+    /** 按规范化邮箱读取重发验证邮件所需的最小账号视图。 */
+    public Optional<UserView> findViewByEmail(String email) {
+        UserAccountEntity entity = accountMapper.selectOne(
+                new LambdaQueryWrapper<UserAccountEntity>()
+                        .select(UserAccountEntity::getId, UserAccountEntity::getEmail,
+                                UserAccountEntity::getDisplayName, UserAccountEntity::getStatus,
+                                UserAccountEntity::getCreatedAt)
+                        .eq(UserAccountEntity::getEmail, email)
+                        .isNull(UserAccountEntity::getDeletedAt));
+        return Optional.ofNullable(entity).map(e -> new UserView(
+                e.getId(), e.getEmail(), e.getDisplayName(), e.getStatus(), instant(e.getCreatedAt())));
+    }
+
+    /** 邀请权限只认可 ACTIVE 且确实完成过邮箱验证的账号。 */
+    public boolean isVerified(long userId) {
+        Long count = accountMapper.selectCount(new LambdaQueryWrapper<UserAccountEntity>()
+                .eq(UserAccountEntity::getId, userId)
+                .eq(UserAccountEntity::getStatus, UserStatus.ACTIVE.name())
+                .isNotNull(UserAccountEntity::getEmailVerifiedAt)
+                .isNull(UserAccountEntity::getDeletedAt));
+        return count != null && count > 0;
+    }
+
+    /** 按规范化邮箱查找已验证用户，未知和未验证账号统一返回 empty。 */
+    public Optional<Long> findVerifiedUserId(String email) {
+        UserAccountEntity entity = accountMapper.selectOne(
+                new LambdaQueryWrapper<UserAccountEntity>()
+                        .select(UserAccountEntity::getId)
+                        .eq(UserAccountEntity::getEmail, email)
+                        .eq(UserAccountEntity::getStatus, UserStatus.ACTIVE.name())
+                        .isNotNull(UserAccountEntity::getEmailVerifiedAt)
+                        .isNull(UserAccountEntity::getDeletedAt));
+        return Optional.ofNullable(entity).map(UserAccountEntity::getId);
+    }
+
     /**
      * 登录时一次性取出「账号状态 + 锁定信息 + 密码哈希」。
      *
@@ -188,6 +223,13 @@ public class UserAccountRepository {
      */
     public void markLoginSucceeded(long userId, Instant now) {
         accountMapper.markLoginSucceeded(userId, utc(now));
+    }
+
+    /** 验证成功时同时写状态和验证时间；带状态条件的 SQL 防止覆盖并发封禁。 */
+    public void markEmailVerified(long userId, Instant now) {
+        if (accountMapper.markEmailVerified(userId, utc(now)) != 1) {
+            throw new IllegalStateException("账号不是待验证状态或已被删除，userId=" + userId);
+        }
     }
 
     // ---------------------------------------------------------------- 转换

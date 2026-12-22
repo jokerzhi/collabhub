@@ -1,13 +1,17 @@
 package com.collabhub.identity.web;
 
 import com.collabhub.identity.api.ChangePasswordRequest;
+import com.collabhub.identity.api.EmailVerificationRequest;
+import com.collabhub.identity.api.EmailVerificationResponse;
 import com.collabhub.identity.api.LoginRequest;
 import com.collabhub.identity.api.LoginResponse;
 import com.collabhub.identity.api.RegisterRequest;
 import com.collabhub.identity.api.RefreshSessionRequest;
+import com.collabhub.identity.api.ResendEmailRequest;
 import com.collabhub.identity.api.UserView;
 import com.collabhub.identity.internal.service.ChangePasswordService;
 import com.collabhub.identity.internal.service.ClientInfo;
+import com.collabhub.identity.internal.service.EmailVerificationService;
 import com.collabhub.identity.internal.service.LoginService;
 import com.collabhub.identity.internal.service.RefreshSessionService;
 import com.collabhub.identity.internal.service.RegistrationService;
@@ -49,15 +53,18 @@ public class IdentityController {
     private final LoginService loginService;
     private final RefreshSessionService refreshSessionService;
     private final ChangePasswordService changePasswordService;
+    private final EmailVerificationService emailVerificationService;
 
     public IdentityController(RegistrationService registrationService,
                               LoginService loginService,
                               RefreshSessionService refreshSessionService,
-                              ChangePasswordService changePasswordService) {
+                              ChangePasswordService changePasswordService,
+                              EmailVerificationService emailVerificationService) {
         this.registrationService = registrationService;
         this.loginService = loginService;
         this.refreshSessionService = refreshSessionService;
         this.changePasswordService = changePasswordService;
+        this.emailVerificationService = emailVerificationService;
     }
 
     /**
@@ -110,6 +117,20 @@ public class IdentityController {
     @PostMapping("/sessions/refresh")
     public ResponseEntity<LoginResponse> refresh(@Valid @RequestBody RefreshSessionRequest request) {
         return ResponseEntity.ok(refreshSessionService.refresh(request));
+    }
+
+    /** FR-AUTH-002：消费一次性验证令牌并激活账号。 */
+    @PostMapping("/email-verification/confirm")
+    public ResponseEntity<EmailVerificationResponse> confirmEmail(
+            @Valid @RequestBody EmailVerificationRequest request) {
+        return ResponseEntity.ok(emailVerificationService.confirm(request.token()));
+    }
+
+    /** FR-AUTH-002：受理重发；未知和已验证邮箱使用相同响应，防止账号枚举。 */
+    @PostMapping("/email-verification/resend")
+    public ResponseEntity<EmailVerificationResponse> resendEmail(
+            @Valid @RequestBody ResendEmailRequest request) {
+        return ResponseEntity.accepted().body(emailVerificationService.resend(request.email()));
     }
 
     /**

@@ -20,8 +20,9 @@ import static java.util.Objects.requireNonNull;
 /**
  * 用户注册。
  *
- * <p>流程：校验密码规则 → 规范化邮箱 → 哈希密码 → 写账号 → 写凭证。
- * 整个过程在一个事务里：只要凭证没写成功，账号也会回滚，不会留下"有账号没密码"的脏数据。
+ * <p>流程：校验密码规则 → 规范化邮箱 → 哈希密码 → 写账号 → 写凭证 → 签发邮箱验证记录。
+ * 账号、凭证和哈希令牌在同一个事务里：凭证没写成功时不会留下"有账号没密码"的脏数据。
+ * SMTP 投递在事务提交后执行，邮件故障不会回滚已经完整创建的账号。
  *
  * @date 2026-10-25 15:54
  */
@@ -30,10 +31,13 @@ public class RegistrationService {
 
     private final UserAccountRepository repository;
     private final PasswordEncoder passwordEncoder;
+    private final EmailVerificationService emailVerificationService;
 
-    public RegistrationService(UserAccountRepository repository, PasswordEncoder passwordEncoder) {
+    public RegistrationService(UserAccountRepository repository, PasswordEncoder passwordEncoder,
+                               EmailVerificationService emailVerificationService) {
         this.repository = requireNonNull(repository);
         this.passwordEncoder = requireNonNull(passwordEncoder);
+        this.emailVerificationService = requireNonNull(emailVerificationService);
     }
 
     @Transactional
@@ -60,6 +64,8 @@ public class RegistrationService {
         }
 
         repository.insertPasswordCredential(userId, passwordHash, now);
+        // 只在本事务内签发哈希记录；实际 SMTP 投递由验证服务推迟到 afterCommit。
+        emailVerificationService.sendVerification(userId);
 
         return new UserView(userId, email, displayName, UserStatus.PENDING.name(), now);
     }

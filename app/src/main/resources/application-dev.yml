@@ -1,3 +1,21 @@
+spring:
+  mail:
+    host: 127.0.0.1
+    port: 1025
+    properties:
+      mail.smtp:
+        auth: false
+        starttls.enable: false
+        connectiontimeout: 3000
+        timeout: 3000
+        writetimeout: 3000
+
+app:
+  mail:
+    from: ${MAIL_FROM:noreply@collabhub.local}
+    verification-url: ${MAIL_VERIFICATION_URL:http://localhost:5173/verify-email}
+    delivery-enabled: true
+
 mybatis-plus:
   configuration:
     # 开发期保留 SQL 日志，便于检查 Wrapper 生成的真实语句

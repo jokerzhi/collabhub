@@ -91,4 +91,12 @@ public interface UserAccountMapper extends BaseMapper<UserAccountEntity> {
             WHERE id = #{id}
             """)
     int markLoginSucceeded(@Param("id") long id, @Param("now") LocalDateTime now);
+
+    /** 只允许待验证账号进入 ACTIVE，避免确认旧链接时覆盖封禁或注销状态。 */
+    @Update("""
+            UPDATE user_account
+            SET status = 'ACTIVE', email_verified_at = #{now}, updated_at = #{now}
+            WHERE id = #{id} AND status = 'PENDING' AND deleted_at IS NULL
+            """)
+    int markEmailVerified(@Param("id") long id, @Param("now") LocalDateTime now);
 }

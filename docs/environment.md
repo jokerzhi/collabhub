@@ -1,8 +1,8 @@
-# CollabHub 开发环境基线 v3
+# CollabHub 开发环境基线 v4
 
-> 更新：2026-12-18　系统：Windows 11 x64　工作目录：`D:\code\collabhub`
+> 更新：2026-12-22　系统：Windows 11 x64　工作目录：`D:\code\collabhub`
 >
-> 状态：**当前后端环境已验证可用**。JDK、Maven、MySQL Windows 服务和 IDEA 均已完成真实启动验证。
+> 状态：**当前后端环境已验证可用**。JDK、Maven、MySQL、Mailpit 和 IDEA 均已完成真实启动验证。
 
 ## 1. 当前安装
 
@@ -12,6 +12,7 @@
 | Maven | 3.10.0 | `D:\工具\apache-maven-3.10.0` | 已验证 |
 | Maven 本地仓库 | — | `D:\工具\maven-repository` | 阿里云 central 镜像 |
 | MySQL | 8.0.35 | `D:\工具\mysql-8.0.35-winx64` | Windows 服务运行中 |
+| Mailpit | 1.35.1 | `D:\工具\mailpit`；SMTP 1025、Web 8025 | 真实注册、重发和故障恢复已验证 |
 | IntelliJ IDEA | 2026.3.2 | 项目 SDK 使用 Temurin 25 | Maven 导入和应用运行已验证 |
 | Git | 系统安装 | 远程仓库使用 HTTPS | 可用 |
 
@@ -67,7 +68,10 @@ cd D:\code\collabhub
 # 完整 Reactor 打包
 .\mvnw.cmd package -DskipTests
 
-# 启动
+# 启动本机 SMTP；Web 邮件箱为 http://localhost:8025
+D:\工具\mailpit\mailpit.exe --smtp 127.0.0.1:1025 --listen 127.0.0.1:8025 --database D:\工具\mailpit\mailpit.db
+
+# 另开终端启动应用
 java -jar app\target\app-0.1.0-SNAPSHOT-exec.jar
 
 # 验证
@@ -75,7 +79,7 @@ curl http://localhost:8080/actuator/health
 curl http://localhost:8080/api/v1/system/info
 ```
 
-当前已验证 Java `25.0.5.1`、MySQL `8.0.35`、Flyway `2003`，健康检查和数据库检查均为 `UP`。
+当前已验证 Java `25.0.5.1`、MySQL `8.0.35`、Mailpit `1.35.1`；数据库最高 Flyway 版本为 `2003`，identity 已执行 `1003`。健康检查中的数据库和邮件组件均为 `UP`。
 
 `verify` 中的 `*IT` 使用 Testcontainers，需要 Docker。当前本地开发只执行 `test`；GitHub CI 的 runner 提供 Docker，负责完整集成测试。
 
@@ -94,8 +98,12 @@ curl http://localhost:8080/api/v1/system/info
 - `DB_PASSWORD`
 - `JWT_SECRET`
 - `APP_CORS_ALLOWED_ORIGINS`
+- `MAIL_HOST`、`MAIL_PORT`
+- `MAIL_USERNAME`、`MAIL_PASSWORD`
+- `MAIL_FROM`
+- `MAIL_VERIFICATION_URL`（前端验证页面地址，服务端会附加 `?token=`）
 
-生产配置不提供源码默认口令，不输出开发 SQL 日志，健康检查不展示组件详情。真实密钥放环境变量或本地 `.env`，不得提交到 Git。
+开发环境默认连接 `127.0.0.1:1025`，无需 SMTP 账号；测试环境禁用真实外部投递，由集成测试替换邮件网关。生产配置不提供源码默认口令，不输出开发 SQL 日志，健康检查不展示组件详情。真实密钥放环境变量或本地 `.env`，不得提交到 Git。
 
 ## 5. IDEA 配置
 
@@ -112,13 +120,13 @@ IDEA 的 Maven 导入使用 IDE 兼容机制；命令行构建统一使用仓库
 | 阶段 | 技术 |
 |---|---|
 | M1 | Maven Wrapper、Flyway、Spring Modulith、ArchUnit、Testcontainers、OpenTelemetry 骨架 |
-| M2 当前 | Spring Security、JWT、Argon2id、MyBatis-Plus、多租户模型 |
+| M2 当前 | Spring Security、JWT、Argon2id、MyBatis-Plus、SMTP/Mailpit、多租户模型 |
 | M2 后续 | RBAC + ABAC、文档版本、附件、审计 |
 | M3 | Vue 3、TypeScript、Vite、WebSocket、Yjs、MySQL ngram、RabbitMQ |
 | M4 | Spring AI、RAG、Qdrant、OpenAPI、管理后台 |
 | M5/M6 | 完整可观测性、压测、备份恢复和容器化部署 |
 
-技术按业务阶段引入。当前本地后端运行只需要 JDK 25、Maven Wrapper 和 MySQL 8。
+技术按业务阶段引入。当前本地后端运行需要 JDK 25、Maven Wrapper、MySQL 8；注册和邀请邮件验收还需要 Mailpit，全程不使用 Docker。
 
 ## 7. 排障入口
 

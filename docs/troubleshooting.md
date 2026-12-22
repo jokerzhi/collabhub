@@ -266,6 +266,24 @@ docker logs ch-redis --tail 100        # 直接看容器
 | **修法** | 删除测试类路径的遮蔽文件；每个 `*IT` 在 `@SpringBootTest` 中显式设置 `properties = "spring.profiles.active=test"`，让主公共配置和 `application-test.yml` 正常组合。新增 `TestConfigurationContractTest` 断言测试类路径能读取公共 JWT 配置 |
 | **验证** | 契约测试先失败后通过；`clean test` 全绿；CI `verify` 必须继续跑到真实集成测试并全部通过。删除源配置后若本地仍失败，先清理 `target/test-classes` 旧副本再判断 |
 
+### 5.15 注册成功但 Mailpit 没有验证邮件
+
+| | |
+|---|---|
+| **怎么认** | 注册仍返回 201 和 `PENDING`；查询 `email_verification.delivery_status`，若为 `FAILED` 且 `delivery_error` 非空，说明账号与重试记录已保留 |
+| **原因** | 邮件在注册事务提交后发送，SMTP 不可用不会回滚账号；本机 Mailpit 未启动时最常见 |
+| **修法** | 启动 `D:\工具\mailpit\mailpit.exe --smtp 127.0.0.1:1025 --listen 127.0.0.1:8025 --database D:\工具\mailpit\mailpit.db`，再调用 `POST /api/v1/identity/email-verification/resend`；已验证账号不会重复发信 |
+| **验证** | `http://localhost:8025` 出现新邮件，新令牌确认返回 200，旧令牌返回 410，账号变为 `ACTIVE` |
+
+### 5.16 JDK 25 下 Mockito 报 `Could not self-attach to current VM`
+
+| | |
+|---|---|
+| **现象** | 测试在 `mock(...)` 初始化时全部报错，尚未执行任何业务断言，伴随 Byte Buddy agent attach 失败 |
+| **原因** | 本机 JDK 25 的 Mockito inline mock maker 动态附加代理失败，不是被测业务代码失败 |
+| **修法** | 单元测试优先使用项目已有的内存 Repository 假实现；不要通过跳过测试或降低业务断言掩盖环境问题 |
+| **验证** | 改为假实现后目标测试实际执行并全绿，完整 `mvn test` 无 Mockito 初始化错误 |
+
 ---
 
 ## 6. 两个完整案例

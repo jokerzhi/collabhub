@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 身份模块的 schema 集成测试。
  *
  * <p>它验证的不是"表能建出来"这么简单，而是<b>业务假设能不能被数据库兜住</b>：
- * 邮箱唯一、凭证唯一、会话令牌唯一、字符集支持 emoji。
+ * 邮箱唯一、凭证唯一、会话与邮箱验证令牌哈希唯一、字符集支持 emoji。
  * 这些约束一旦缺失，代码层面的 bug 会变成数据层面的脏数据。
  *
  * <p>启动完整 Servlet 上下文：应用包含依赖 MVC HandlerExceptionResolver 的认证过滤器，
@@ -46,10 +46,11 @@ class IdentitySchemaIT {
     private JdbcTemplate jdbc;
 
     @Test
-    void createsTheThreeIdentityTables() {
+    void createsTheIdentityTables() {
         assertThat(tableExists("user_account")).isTrue();
         assertThat(tableExists("user_credential")).isTrue();
         assertThat(tableExists("user_session")).isTrue();
+        assertThat(tableExists("email_verification")).isTrue();
     }
 
     @Test
@@ -62,6 +63,9 @@ class IdentitySchemaIT {
 
         // 一个 refresh token 只能对应一个会话，这是防重放的基础
         assertThat(hasUniqueIndex("user_session", "uk_user_session_token")).isTrue();
+
+        // 原始验证令牌不落地，哈希仍必须唯一，避免同一令牌对应多条验证记录
+        assertThat(hasUniqueIndex("email_verification", "uk_email_verification_token")).isTrue();
     }
 
     @Test
@@ -75,10 +79,10 @@ class IdentitySchemaIT {
     void flywayAppliedTheIdentityMigrations() {
         var versions = jdbc.queryForList(
                 "SELECT CAST(version AS UNSIGNED) FROM flyway_schema_history "
-                        + "WHERE success = 1 AND version IN ('1001', '1002')",
+                        + "WHERE success = 1 AND version IN ('1001', '1002', '1003')",
                 Integer.class);
 
-        assertThat(versions).containsExactlyInAnyOrder(1001, 1002);
+        assertThat(versions).containsExactlyInAnyOrder(1001, 1002, 1003);
     }
 
     // ---------------------------------------------------------------- helpers
