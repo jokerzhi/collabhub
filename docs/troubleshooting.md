@@ -284,6 +284,15 @@ docker logs ch-redis --tail 100        # 直接看容器
 | **修法** | 单元测试优先使用项目已有的内存 Repository 假实现；不要通过跳过测试或降低业务断言掩盖环境问题 |
 | **验证** | 改为假实现后目标测试实际执行并全绿，完整 `mvn test` 无 Mockito 初始化错误 |
 
+### 5.17 空间邀请已创建但 Mailpit 没有邮件
+
+| | |
+|---|---|
+| **现象** | `POST /api/v1/workspaces/invitations` 返回 201，但 Mailpit 没有对应邮件；重复请求不再发信 |
+| **怎么认** | 应用日志出现“空间邀请邮件投递失败，邀请已撤销并可重试”；查询 `workspace_invitation`，该记录 `revoked_at` 非空且 `accepted_at` 为空 |
+| **原因** | 邮件在邀请事务提交后投递。SMTP 失败不能回滚已提交数据；服务端主动撤销失败邀请，避免有效重复邀请检查阻止后续补发 |
+| **修法** | 启动本机 Mailpit `D:\工具\mailpit\mailpit.exe --smtp 127.0.0.1:1025 --listen 127.0.0.1:8025`，确认应用 `spring.mail.host/port` 后，用相同空间和邮箱重新调用邀请接口 |
+| **验证** | 重试返回 201 和新的邀请 ID，Mailpit 出现“CollabHub 空间邀请”；新链接可接受，已撤销链接返回 `410 WORKSPACE_INVITATION_INVALID`；日志和数据库只出现令牌哈希，不出现原始令牌 |
 ---
 
 ## 6. 两个完整案例

@@ -3,21 +3,23 @@ package com.collabhub.workspace.internal.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.collabhub.workspace.internal.entity.WorkspaceEntity;
 import com.collabhub.workspace.internal.entity.WorkspaceMemberEntity;
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * workspace_member 表的数据访问；所有查询都同时限制有效成员和有效空间。
+ * workspace_member 表的数据访问；普通查询同时限制有效成员和有效空间。
+ * 成员写入必须先由 Service 锁定 workspace 根记录，再使用本 Mapper 修改角色或软删除。
  *
  * @date 2026-12-18 15:23
  */
 @Mapper
 public interface WorkspaceMemberMapper extends BaseMapper<WorkspaceMemberEntity> {
 
-    /** 查询用户当前可访问的空间，按最近创建倒序并以唯一 ID 保证稳定排序。 */
     @Select("""
             SELECT w.id, w.name, w.slug, w.status, w.created_at, m.role
             FROM workspace_member m
@@ -30,7 +32,6 @@ public interface WorkspaceMemberMapper extends BaseMapper<WorkspaceMemberEntity>
             """)
     List<WorkspaceEntity> selectActiveByUserId(@Param("userId") long userId);
 
-    /** 查询一个用户在指定空间的有效成员关系；任何一侧被软删除都查不到。 */
     @Select("""
             SELECT w.id, w.name, w.slug, w.status, w.created_at, m.role
             FROM workspace_member m
@@ -43,4 +44,24 @@ public interface WorkspaceMemberMapper extends BaseMapper<WorkspaceMemberEntity>
             """)
     WorkspaceEntity selectActiveMembership(@Param("workspaceId") long workspaceId,
                                            @Param("userId") long userId);
+
+    /** 空间根锁已经串行化写入，这里再锁成员行，防止未来新增写入路径绕过成员状态检查。 */
+    @Select("""
+            SELECT * FROM workspace_member
+            WHERE workspace_id = #{workspaceId} AND user_id = #{userId} AND deleted_at IS NULL
+            FOR UPDATE
+            """)
+    WorkspaceMemberEntity selectActiveMemberForUpdate(@Param("workspaceId") long workspaceId,
+                                                       @Param("userId") long userId);
+
+    /** 唯一索引同时支撑首次加入和软删除后的恢复；created_at 保留首次加入时间。 */
+    @Insert("""
+            INSERT INTO workspace_member (workspace_id, user_id, role, created_at, updated_at)
+            VALUES (#{workspaceId}, #{userId}, #{role}, #{now}, #{now})
+            ON DUPLICATE KEY UPDATE role = VALUES(role), deleted_at = NULL, updated_at = VALUES(updated_at)
+            """)
+    int upsert(@Param("workspaceId") long workspaceId,
+               @Param("userId") long userId,
+               @Param("role") String role,
+               @Param("now") LocalDateTime now);
 }

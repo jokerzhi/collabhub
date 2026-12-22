@@ -26,7 +26,8 @@
 - ✅ M2-12：项目 CRUD 与项目成员（`V2003`；项目修改/删除/恢复；READER/WRITER/MANAGER；GUEST 仅授权项目）
 - ✅ M2-13：SMTP 与邮箱验证（`V1003`；注册邮件、24 小时一次性哈希令牌、确认与重发；`IdentityPort` 供邀请识别 ACTIVE 用户）
 - `document` 仍只有包声明，没有业务代码
-- M2 收尾按 [10 批次实施计划](docs/superpowers/plans/2026-12-21-m2-completion-in-10-batches.md) 执行，下一批为 M2-14 / FR-WS-003
+- ✅ M2-14：空间邀请与成员管理（`V2004`；7 天一次性哈希令牌、已验证邀请者、成员改角色/移除、所有权转让后原 OWNER 降为 ADMIN）
+- M2 收尾按 [10 批次实施计划](docs/superpowers/plans/2026-12-21-m2-completion-in-10-batches.md) 执行，下一批为 M2-15 / FR-AUTH-005
 
 ---
 

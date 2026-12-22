@@ -130,6 +130,7 @@ Expected: 全部通过。实际 69 项通过。真实注册与重发均在 Mailp
 - Create: `workspace/src/main/java/com/collabhub/workspace/api/AcceptInvitationRequest.java`
 - Create: `workspace/src/main/java/com/collabhub/workspace/api/WorkspaceMemberView.java`
 - Create: `workspace/src/main/java/com/collabhub/workspace/internal/service/WorkspaceInvitationService.java`
+- Create: `workspace/src/main/java/com/collabhub/workspace/internal/service/WorkspaceInvitationDeliveryService.java`
 - Create: `workspace/src/main/java/com/collabhub/workspace/internal/service/WorkspaceMemberService.java`
 - Modify: `WorkspaceRepository`、`WorkspaceController`
 - Test: `WorkspaceInvitationServiceTest`、`WorkspaceMemberServiceTest`、`WorkspaceInvitationIT`
@@ -138,27 +139,29 @@ Expected: 全部通过。实际 69 项通过。真实注册与重发均在 Mailp
 - Consumes: M2-13 的 `MailGateway` 和 ACTIVE 用户。
 - Produces: 邀请创建/接受、成员改角色/移除、所有权转让；项目成员任务可读取有效空间成员。
 
-- [ ] **Step 1: 写权限和一次性邀请失败测试**
+- [x] **Step 1: 写权限和一次性邀请失败测试**
 
 契约固定 `POST /api/v1/workspaces/invitations`、`POST /api/v1/workspaces/invitations/accept`、`PATCH /api/v1/workspaces/members/{userId}`、`DELETE /api/v1/workspaces/members/{userId}`、`POST /api/v1/workspaces/ownership`。覆盖未验证用户不能邀请、仅 OWNER/ADMIN 邀请、7 天过期、一次性、重复邀请不重复发信、OWNER 不可被移除、转让后原 OWNER 变 ADMIN、非成员 404。
 
-- [ ] **Step 2: 确认 RED**
+- [x] **Step 2: 确认 RED**
 
 Run: `./mvnw.cmd -pl workspace -am test -Dtest=WorkspaceInvitationServiceTest,WorkspaceMemberServiceTest -Dsurefire.failIfNoSpecifiedTests=false`
 
 Expected: FAIL，邀请和成员服务不存在。
 
-- [ ] **Step 3: 实现事务和邮件令牌**
+- [x] **Step 3: 实现事务和邮件令牌**
 
 邀请记录保存邮箱规范化值、角色、令牌哈希、7 天过期、接受时间和撤销时间；同一空间同一邮箱只允许一个待处理邀请。接受邀请、创建/恢复成员记录在同一事务提交。改角色、移除和转让必须加行锁，保证任意时刻只有一个 OWNER。
 
-- [ ] **Step 4: 自动化和双人真实验收**
+- [x] **Step 4: 自动化和双人真实验收**
 
 Run: `./mvnw.cmd test`
 
 Expected: 全部通过。用户 A 验证邮箱后邀请 B；B 注册、验证并接受邀请；B 可切换空间；A 将 B 设为 ADMIN，B 可邀请第三人；A 转让所有权后 A=ADMIN、B=OWNER；OWNER 移除请求返回 409。检查 Mailpit、成员表和邀请消费时间。
 
-- [ ] **Step 5: 文档、提交和推送**
+实际：新增 9 个邀请单测、5 个成员单测和 5 个真实 HTTP/MySQL 集成场景；完整 mvn test 共 83 项通过。本机无 Docker，Testcontainers 已编译并交由 CI 执行。原生 MySQL 已迁移至 V2004，最终构建的 Mailpit 真实验收通过重复邀请、未注册用户接受、重放 410、ADMIN 邀请、转让、OWNER 移除 409 及移除后恢复；验收空间 14 最终仅有用户 43 为 OWNER，原 OWNER 42 为 ADMIN。SMTP 停止时邀请 8 的撤销通过独立事务真实提交，恢复后重试生成邀请 9 并收到邮件。
+
+- [x] **Step 5: 文档、提交和推送**
 
 提交 `feat(WS-003): 完成空间邀请与成员权限管理`，同步契约和进度，推送并检查 CI。
 

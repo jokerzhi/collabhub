@@ -11,6 +11,7 @@ app:
   mail:
     from: test@collabhub.local
     verification-url: http://localhost:5173/verify-email
+    invitation-url: http://localhost:5173/accept-invitation
     # CI 不依赖本机 SMTP；邮件行为由 EmailVerificationIT 的可检查网关覆盖
     delivery-enabled: false
 

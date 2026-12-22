@@ -1,5 +1,7 @@
 package com.collabhub.workspace.internal.repository;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.collabhub.workspace.api.WorkspaceMemberView;
 import com.collabhub.workspace.api.WorkspaceView;
 import com.collabhub.workspace.internal.entity.WorkspaceEntity;
 import com.collabhub.workspace.internal.entity.WorkspaceMemberEntity;
@@ -17,9 +19,8 @@ import static java.util.Objects.requireNonNull;
 
 /**
  * 工作空间与成员关系的持久化适配层。
- *
- * <p>一次创建必须同时写空间根记录和 OWNER 成员记录；调用方 Service 用事务包住这两个写入。
- * MyBatis 实体、主键回填和 UTC 时间转换都留在本类，不向 Service 暴露框架类型。
+ * 创建空间仍由原事务写入 OWNER；邀请、角色和所有权写入统一通过空间根锁串行化。
+ * MyBatis 实体、主键回填和 UTC 转换不泄漏到 Service。
  *
  * @date 2026-12-18 15:23
  */
@@ -34,12 +35,6 @@ public class WorkspaceRepository implements WorkspaceMembershipReader {
         this.memberMapper = requireNonNull(memberMapper);
     }
 
-    /**
-     * 写入空间及其第一个 OWNER 成员。
-     *
-     * @return 创建后的公开视图，role 固定为 OWNER
-     * @throws IllegalStateException 数据库驱动没有回填空间自增主键
-     */
     public WorkspaceView insertWithOwner(String name, String slug, long ownerId, Instant now) {
         WorkspaceEntity workspace = new WorkspaceEntity();
         workspace.setName(name);
@@ -48,7 +43,6 @@ public class WorkspaceRepository implements WorkspaceMembershipReader {
         workspace.setCreatedAt(utc(now));
         workspace.setUpdatedAt(utc(now));
         workspaceMapper.insert(workspace);
-
         if (workspace.getId() == null) {
             throw new IllegalStateException("插入 workspace 后没有拿到自增主键");
         }
@@ -60,23 +54,54 @@ public class WorkspaceRepository implements WorkspaceMembershipReader {
         owner.setCreatedAt(utc(now));
         owner.setUpdatedAt(utc(now));
         memberMapper.insert(owner);
-
         return new WorkspaceView(workspace.getId(), name, slug, workspace.getStatus(), "OWNER", now);
     }
 
-    /** 返回当前用户所有有效空间，不包含已移出或已软删除的成员记录。 */
     public List<WorkspaceView> findActiveByUserId(long userId) {
         return memberMapper.selectActiveByUserId(userId).stream().map(this::toView).toList();
     }
 
-    /**
-     * 查询指定用户在一个空间中的有效成员关系。
-     * 查询不到时调用方统一返回 404，不能借此区分空间不存在与无权限。
-     */
     @Override
     public Optional<WorkspaceView> findActiveMembership(long workspaceId, long userId) {
         return Optional.ofNullable(memberMapper.selectActiveMembership(workspaceId, userId))
                 .map(this::toView);
+    }
+
+    /** 返回 false 时调用方按空间不可访问处理，不能继续创建邀请或修改成员。 */
+    public boolean lockActiveById(long workspaceId) {
+        return workspaceMapper.lockActiveById(workspaceId) != null;
+    }
+
+    /** 读取有效成员并加行锁；调用前必须先执行 lockActiveById。 */
+    public Optional<WorkspaceMemberView> findActiveMemberForUpdate(long workspaceId, long userId) {
+        return Optional.ofNullable(memberMapper.selectActiveMemberForUpdate(workspaceId, userId))
+                .map(WorkspaceRepository::toMemberView);
+    }
+
+    /** 接受邀请时创建新成员或恢复软删除记录，唯一索引防止同一用户出现多行。 */
+    public WorkspaceMemberView upsertMember(long workspaceId, long userId, String role, Instant now) {
+        memberMapper.upsert(workspaceId, userId, role, utc(now));
+        return findActiveMemberForUpdate(workspaceId, userId)
+                .orElseThrow(() -> new IllegalStateException("空间成员 upsert 后无法读取有效记录"));
+    }
+
+    public Optional<WorkspaceMemberView> updateMemberRole(long workspaceId, long userId, String role, Instant now) {
+        int updated = memberMapper.update(null, new LambdaUpdateWrapper<WorkspaceMemberEntity>()
+                .eq(WorkspaceMemberEntity::getWorkspaceId, workspaceId)
+                .eq(WorkspaceMemberEntity::getUserId, userId)
+                .isNull(WorkspaceMemberEntity::getDeletedAt)
+                .set(WorkspaceMemberEntity::getRole, role)
+                .set(WorkspaceMemberEntity::getUpdatedAt, utc(now)));
+        return updated == 1 ? findActiveMemberForUpdate(workspaceId, userId) : Optional.empty();
+    }
+
+    public int softDeleteMember(long workspaceId, long userId, Instant now) {
+        return memberMapper.update(null, new LambdaUpdateWrapper<WorkspaceMemberEntity>()
+                .eq(WorkspaceMemberEntity::getWorkspaceId, workspaceId)
+                .eq(WorkspaceMemberEntity::getUserId, userId)
+                .isNull(WorkspaceMemberEntity::getDeletedAt)
+                .set(WorkspaceMemberEntity::getDeletedAt, utc(now))
+                .set(WorkspaceMemberEntity::getUpdatedAt, utc(now)));
     }
 
     private WorkspaceView toView(WorkspaceEntity entity) {
@@ -84,8 +109,13 @@ public class WorkspaceRepository implements WorkspaceMembershipReader {
                 entity.getRole(), instant(entity.getCreatedAt()));
     }
 
+    private static WorkspaceMemberView toMemberView(WorkspaceMemberEntity entity) {
+        return new WorkspaceMemberView(entity.getWorkspaceId(), entity.getUserId(), entity.getRole(),
+                instant(entity.getCreatedAt()), instant(entity.getUpdatedAt()));
+    }
+
     private static Instant instant(LocalDateTime value) {
-        return value.toInstant(ZoneOffset.UTC);
+        return value == null ? null : value.toInstant(ZoneOffset.UTC);
     }
 
     private static LocalDateTime utc(Instant instant) {

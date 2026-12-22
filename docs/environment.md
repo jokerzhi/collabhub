@@ -79,7 +79,7 @@ curl http://localhost:8080/actuator/health
 curl http://localhost:8080/api/v1/system/info
 ```
 
-当前已验证 Java `25.0.5.1`、MySQL `8.0.35`、Mailpit `1.35.1`；数据库最高 Flyway 版本为 `2003`，identity 已执行 `1003`。健康检查中的数据库和邮件组件均为 `UP`。
+当前已验证 Java `25.0.5.1`、MySQL `8.0.35`、Mailpit `1.35.1`；数据库最高 Flyway 版本为 `2004`，identity 已执行 `1003`。健康检查中的数据库和邮件组件均为 `UP`。
 
 `verify` 中的 `*IT` 使用 Testcontainers，需要 Docker。当前本地开发只执行 `test`；GitHub CI 的 runner 提供 Docker，负责完整集成测试。
 
@@ -102,6 +102,7 @@ curl http://localhost:8080/api/v1/system/info
 - `MAIL_USERNAME`、`MAIL_PASSWORD`
 - `MAIL_FROM`
 - `MAIL_VERIFICATION_URL`（前端验证页面地址，服务端会附加 `?token=`）
+- `MAIL_INVITATION_URL`（前端空间邀请接受页面地址，服务端会附加 `?token=`）
 
 开发环境默认连接 `127.0.0.1:1025`，无需 SMTP 账号；测试环境禁用真实外部投递，由集成测试替换邮件网关。生产配置不提供源码默认口令，不输出开发 SQL 日志，健康检查不展示组件详情。真实密钥放环境变量或本地 `.env`，不得提交到 Git。
 

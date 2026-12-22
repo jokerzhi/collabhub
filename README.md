@@ -22,7 +22,8 @@
 - ✅ M2-11：项目详情；当前空间查询、软删除过滤、跨项目空间和 GUEST 访问隐藏
 - ✅ M2-12：项目修改/删除/恢复与项目成员；READER/WRITER/MANAGER 和 GUEST 项目授权（V2003）
 - ✅ M2-13：SMTP 与邮箱验证；注册邮件、24 小时一次性哈希令牌、确认与防枚举重发（V1003）
-- ⏳ 下一批：M2-14 / FR-WS-003 空间邀请与成员管理
+- ✅ M2-14：空间邀请与成员管理（`V2004`；7 天一次性邮件邀请、成员角色/移除、所有权转让与唯一 OWNER）
+- ⏳ 下一批：M2-15 / FR-AUTH-005、FR-AUTH-007 Redis 登出、全设备登出与密码重置
 - 前端 Vue 3 从 M3 开始；M2 只交付 API
 - M2 剩余功能已拆为 [10 个可独立验收的开发批次](docs/superpowers/plans/2026-12-21-m2-completion-in-10-batches.md)（M2-12 至 M2-21）
 
@@ -93,7 +94,7 @@ curl http://localhost:8080/actuator/health
 curl http://localhost:8080/api/v1/system/info
 ```
 
-系统信息中的 `javaVersion` 应以 `25` 开头，`database` 为 `8.0.x`，当前 `schemaVersion` 为 `2003`。响应包含 `traceId` 说明链路追踪在工作。
+系统信息中的 `javaVersion` 应以 `25` 开头，`database` 为 `8.0.x`，当前 `schemaVersion` 为 `2004`。响应包含 `traceId` 说明链路追踪在工作。
 
 ### 5. 在 IDEA 中运行
 
@@ -111,7 +112,7 @@ curl http://localhost:8080/api/v1/system/info
 | 测试 | `application-test.yml` | 集成测试显式激活 `test`，降低追踪采样 |
 | 生产 | `application-prod.yml` | 强制外部传入数据库、JWT 和 CORS 配置 |
 
-通过 `SPRING_PROFILES_ACTIVE` 切换环境。生产必须显式设置为 `prod`，并提供 `DB_URL`、`DB_USER`、`DB_PASSWORD`、`JWT_SECRET`、`APP_CORS_ALLOWED_ORIGINS`、`MAIL_HOST`、`MAIL_PORT`、`MAIL_USERNAME`、`MAIL_PASSWORD`、`MAIL_FROM`、`MAIL_VERIFICATION_URL`。真实密钥不得提交到 Git。
+通过 `SPRING_PROFILES_ACTIVE` 切换环境。生产必须显式设置为 `prod`，并提供 `DB_URL`、`DB_USER`、`DB_PASSWORD`、`JWT_SECRET`、`APP_CORS_ALLOWED_ORIGINS`、`MAIL_HOST`、`MAIL_PORT`、`MAIL_USERNAME`、`MAIL_PASSWORD`、`MAIL_FROM`、`MAIL_VERIFICATION_URL`、`MAIL_INVITATION_URL`。真实密钥不得提交到 Git。
 
 ## 已实现 API
 
@@ -127,6 +128,10 @@ curl http://localhost:8080/api/v1/system/info
 | POST | `/api/v1/workspaces` | Bearer | 创建工作空间，201，创建者为 OWNER |
 | GET | `/api/v1/workspaces` | Bearer | 返回当前用户加入的空间数组 |
 | GET | `/api/v1/workspaces/current` | Bearer + `X-Workspace-Id` | 返回当前选择的空间；缺少请求头 400，非成员 404 |
+| POST | `/api/v1/workspaces/invitations` | Bearer + `X-Workspace-Id` | 已验证 OWNER/ADMIN 邀请；新邀请 201，有效重复邀请 200 且不重发 |
+| POST | `/api/v1/workspaces/invitations/accept` | Bearer + 邀请令牌 | 验证邮箱绑定后接受；成功 200，无效/过期/重放 410 |
+| PATCH/DELETE | `/api/v1/workspaces/members/{userId}` | Bearer + `X-Workspace-Id` | OWNER/ADMIN 改角色或软移除；OWNER 只能转让 |
+| POST | `/api/v1/workspaces/ownership` | Bearer + `X-Workspace-Id` | OWNER 转让所有权；原 OWNER 降为 ADMIN |
 | POST | `/api/v1/projects` | Bearer + `X-Workspace-Id` | 在当前空间创建项目，201；GUEST 403，非成员 404 |
 | GET | `/api/v1/projects` | Bearer + `X-Workspace-Id` | 项目分页列表，统一 `page/size/total/records`；GUEST 仅授权项目 |
 | GET | `/api/v1/projects/{projectId}` | Bearer + `X-Workspace-Id` | 项目详情；跨项目空间、软删除和未授权 GUEST 返回 404 |
@@ -148,6 +153,8 @@ curl http://localhost:8080/api/v1/system/info
 项目详情查询同时限定项目 ID、空间 ID 和软删除状态。不存在、属于其他空间或 GUEST 未获项目授权时统一返回 `404 PROJECT_NOT_FOUND`；非法项目 ID 返回 `400 INVALID_PROJECT_ID`。完整契约见 [项目详情接口](docs/api-get-project.md)。
 
 项目资料修改、软删除、恢复和成员管理仅 OWNER、ADMIN、MANAGER 可执行；WRITER 面向文档内容写入，不能管理项目。项目成员必须来自当前空间有效成员，角色为 READER、WRITER、MANAGER。完整契约见 [项目写操作与成员接口](docs/api-project-write-and-members.md)。
+
+空间邀请使用 7 天一次性哈希令牌，可邀请尚未注册的邮箱；接受者必须完成该邮箱验证。成员写入通过空间行锁串行化，转让后原 OWNER 变为 ADMIN。完整契约见 [空间邀请与成员管理接口](docs/api-workspace-invitations.md)。
 
 空间切换采用无状态方式：客户端保存用户选择的空间 ID，后续空间相关请求携带 `X-Workspace-Id`。服务端逐请求校验有效成员关系并建立 `WorkspaceContext`，请求结束后清理；不根据客户端提交的角色或空间名称授权。
 
