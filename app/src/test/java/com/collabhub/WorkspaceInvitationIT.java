@@ -6,7 +6,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -16,7 +20,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -33,8 +36,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
 
 /**
  * M2-14 空间邀请与成员管理的真实 HTTP、Flyway、MySQL 集成测试。
@@ -43,6 +44,7 @@ import static org.mockito.Mockito.doAnswer;
  * @date 2026-12-22 11:15
  */
 @Testcontainers
+@Import(WorkspaceInvitationIT.MailConfiguration.class)
 @SpringBootTest(properties = "spring.profiles.active=test", classes = CollabHubApplication.class,
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class WorkspaceInvitationIT {
@@ -75,18 +77,21 @@ class WorkspaceInvitationIT {
     @Autowired
     private JdbcTemplate jdbc;
 
-    @MockitoBean
-    private MailGateway mailGateway;
-
-    private final List<MailMessage> sentMail = new ArrayList<>();
+    private static final List<MailMessage> sentMail = new ArrayList<>();
 
     @BeforeEach
     void captureMail() {
         sentMail.clear();
-        doAnswer(invocation -> {
-            sentMail.add(invocation.getArgument(0));
-            return null;
-        }).when(mailGateway).send(any(MailMessage.class));
+    }
+
+    /** 显式导入内存网关，避免 Mockito 自附加限制，并保证能读取事务提交后的随机令牌。 */
+    @TestConfiguration(proxyBeanMethods = false)
+    static class MailConfiguration {
+        @Bean
+        @Primary
+        MailGateway capturingMailGateway() {
+            return sentMail::add;
+        }
     }
 
     @Test
@@ -355,3 +360,4 @@ class WorkspaceInvitationIT {
         }
     }
 }
+

@@ -279,10 +279,10 @@ docker logs ch-redis --tail 100        # 直接看容器
 
 | | |
 |---|---|
-| **现象** | 测试在 `mock(...)` 初始化时全部报错，尚未执行任何业务断言，伴随 Byte Buddy agent attach 失败 |
+| **现象** | 测试在 Mockito 初始化或 Spring `ResetMocksTestExecutionListener` 重置时失败，尚未执行任何业务断言；即使没有 `@MockitoBean`，Spring 的监听器也可能触发 inline mock maker |
 | **原因** | 本机 JDK 25 的 Mockito inline mock maker 动态附加代理失败，不是被测业务代码失败 |
-| **修法** | 单元测试优先使用项目已有的内存 Repository 假实现；不要通过跳过测试或降低业务断言掩盖环境问题 |
-| **验证** | 改为假实现后目标测试实际执行并全绿，完整 `mvn test` 无 Mockito 初始化错误 |
+| **修法** | 单元测试优先使用内存假实现；Spring 集成测试用 `@TestConfiguration + @Primary` 定义内存 Bean，并用 `@Import` 显式导入。若监听器仍初始化 Mockito，本机可临时通过 ASCII 路径配置 Byte Buddy `-javaagent`，不要把本机路径写入项目构建 |
+| **验证** | 目标测试必须实际进入业务断言并全绿。M2-14 的 5 个邀请集成场景以此方式在本机 MySQL 执行通过；完整 `mvn test` 无 Mockito 初始化错误 |
 
 ### 5.17 空间邀请已创建但 Mailpit 没有邮件
 

@@ -159,7 +159,7 @@ Run: `./mvnw.cmd test`
 
 Expected: 全部通过。用户 A 验证邮箱后邀请 B；B 注册、验证并接受邀请；B 可切换空间；A 将 B 设为 ADMIN，B 可邀请第三人；A 转让所有权后 A=ADMIN、B=OWNER；OWNER 移除请求返回 409。检查 Mailpit、成员表和邀请消费时间。
 
-实际：新增 9 个邀请单测、5 个成员单测和 5 个真实 HTTP/MySQL 集成场景；完整 mvn test 共 83 项通过。本机无 Docker，Testcontainers 已编译并交由 CI 执行。原生 MySQL 已迁移至 V2004，最终构建的 Mailpit 真实验收通过重复邀请、未注册用户接受、重放 410、ADMIN 邀请、转让、OWNER 移除 409 及移除后恢复；验收空间 14 最终仅有用户 43 为 OWNER，原 OWNER 42 为 ADMIN。SMTP 停止时邀请 8 的撤销通过独立事务真实提交，恢复后重试生成邀请 9 并收到邮件。
+实际：新增 9 个邀请单测、5 个成员单测和 5 个真实 HTTP/MySQL 集成场景；完整 mvn test 共 83 项通过。本机无 Docker；同一 `WorkspaceInvitationIT` 已通过临时原生 MySQL 数据源实际执行 5 个场景并全绿，标准 Testcontainers 配置仍交由 CI 复核。原生 MySQL 已迁移至 V2004，最终构建的 Mailpit 真实验收通过重复邀请、未注册用户接受、重放 410、ADMIN 邀请、转让、OWNER 移除 409 及移除后恢复；验收空间 14 最终仅有用户 43 为 OWNER，原 OWNER 42 为 ADMIN。SMTP 停止时邀请 8 的撤销通过独立事务真实提交，恢复后重试生成邀请 9 并收到邮件。
 
 - [x] **Step 5: 文档、提交和推送**
 
