@@ -66,7 +66,7 @@ class SystemInfoApiIT {
 
         // Flyway 真的跑了，库里是当前最新版本（加迁移时这里要同步改，
         // 这是刻意的：它记录「这个构建期望的 schema 版本」）
-        assertThat(body.get("schemaVersion")).isEqualTo("2003");
+        assertThat(body.get("schemaVersion")).isEqualTo("2004");
 
         // 迁移里的种子数据真的进去了
         assertThat(asMap(body.get("settings"))).containsEntry("app.timezone", "Asia/Shanghai");
