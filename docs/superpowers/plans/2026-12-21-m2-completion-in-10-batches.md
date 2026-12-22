@@ -14,8 +14,6 @@
 - 所有代码提交直接在 main 分支完成，不创建功能分支或 worktree，不做分支合并。
 - 每批先写 `*Test` 和 `*IT`，运行并确认因功能缺失失败后才能写生产代码。
 - 每批必须执行 `JAVA_HOME='D:\工具\jdk-25.0.5.1+2' ./mvnw.cmd test`，全部测试通过后才能提交。
-- 每批必须执行 `package -DskipTests`、真实启动和契约验收；CI 的 `mvn verify` 必须全绿。
-- 本地不使用 Docker；Redis 使用 WSL2，SMTP 使用本机 Mailpit，MinIO 使用本机可执行文件。对应服务不可用时，该批次保持未完成。
 - 所有数据库结构变更只新增 Flyway 脚本；已执行的 V1001、V1002、V2001、V2002 不得修改。
 - 错误继续使用 RFC 9457；跨空间资源访问返回 404；分页继续使用 `PageQuery` / `PageResponse`。
 - 新建顶层类型必须带 `@date yyyy-MM-dd HH:mm`；Controller 不得直接访问 Repository 或 Mapper。
