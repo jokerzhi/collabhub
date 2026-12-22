@@ -47,16 +47,19 @@ public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
     private final JwtTokenIssuer tokens;
     private final UserAccountRepository accounts;
     private final UserSessionRepository sessions;
+    private final AccessTokenBlacklist blacklist;
     private final HandlerExceptionResolver exceptionResolver;
 
     public BearerTokenAuthenticationFilter(JwtTokenIssuer tokens,
                                            UserAccountRepository accounts,
                                            UserSessionRepository sessions,
+                                           AccessTokenBlacklist blacklist,
                                            @Qualifier("handlerExceptionResolver")
                                            HandlerExceptionResolver exceptionResolver) {
         this.tokens = requireNonNull(tokens);
         this.accounts = requireNonNull(accounts);
         this.sessions = requireNonNull(sessions);
+        this.blacklist = requireNonNull(blacklist);
         this.exceptionResolver = requireNonNull(exceptionResolver);
     }
 
@@ -80,6 +83,9 @@ public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
 
             String token = authorization.substring(BEARER_PREFIX.length());
             claims = tokens.verifyAndGetClaims(token);
+            if (blacklist.isRevoked(claims.jti())) {
+                throw invalidAccessToken();
+            }
             if (!sessions.isActive(claims.sessionId(), claims.userId(), Instant.now())) {
                 throw invalidAccessToken();
             }
@@ -89,16 +95,25 @@ public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
             if (!"PENDING".equals(user.status()) && !"ACTIVE".equals(user.status())) {
                 throw invalidAccessToken();
             }
-        } catch (JwtException | NumberFormatException | BusinessException ex) {
+        } catch (JwtException | NumberFormatException ex) {
             SecurityContextHolder.clearContext();
             exceptionResolver.resolveException(request, response, null, invalidAccessToken());
+            return;
+        } catch (BusinessException ex) {
+            SecurityContextHolder.clearContext();
+            // 保留 503 等基础设施状态，不能把 Redis 暂时不可用误报成凭证无效。
+            exceptionResolver.resolveException(request, response, null, ex);
             return;
         }
 
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         CurrentUser currentUser = new CurrentUser(
                 user.id(), claims.sessionId(), user.email(), user.displayName(), user.status(), user.createdAt());
-        context.setAuthentication(new UsernamePasswordAuthenticationToken(currentUser, null, List.of()));
+        UsernamePasswordAuthenticationToken authentication =
+                new UsernamePasswordAuthenticationToken(currentUser, null, List.of());
+        // 登出接口需要当前 token 的 jti/exp；details 只在服务端安全上下文传播，不写进响应。
+        authentication.setDetails(claims);
+        context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
 
         // 只捕获认证阶段的异常；下游业务异常必须继续沿原链路传播，不能在这里误转成 401。

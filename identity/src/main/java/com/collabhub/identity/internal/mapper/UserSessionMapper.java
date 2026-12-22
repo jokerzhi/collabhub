@@ -63,4 +63,15 @@ public interface UserSessionMapper extends BaseMapper<UserSessionEntity> {
                           @Param("currentSessionId") long currentSessionId,
                           @Param("reason") String reason,
                           @Param("now") LocalDateTime now);
+
+    /** 当前设备登出：同时限定 sessionId 和 userId，避免跨用户吊销。 */
+    @Update("""
+            UPDATE user_session
+            SET revoked_at = #{now}, revoke_reason = #{reason}
+            WHERE id = #{sessionId} AND user_id = #{userId} AND revoked_at IS NULL
+            """)
+    int revokeCurrent(@Param("sessionId") long sessionId,
+                      @Param("userId") long userId,
+                      @Param("reason") String reason,
+                      @Param("now") LocalDateTime now);
 }

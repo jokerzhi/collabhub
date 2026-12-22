@@ -86,6 +86,11 @@ public class UserSessionRepository {
         return sessionMapper.revokeAllActive(userId, reason, utc(now));
     }
 
+    /** 当前设备登出只吊销绑定会话；已吊销时返回 0，调用方无需暴露会话历史。 */
+    public int revokeCurrent(long sessionId, long userId, String reason, Instant now) {
+        return sessionMapper.revokeCurrent(sessionId, userId, reason, utc(now));
+    }
+
     /** 改密时保留当前会话，只让其他设备的 access/refresh token 失效。 */
     public int revokeOtherActive(long userId, long currentSessionId, String reason, Instant now) {
         return sessionMapper.revokeOtherActive(userId, currentSessionId, reason, utc(now));

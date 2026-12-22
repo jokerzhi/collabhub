@@ -34,13 +34,14 @@ class BearerTokenAuthenticationFilterTest {
     private final JwtTokenIssuer tokens = new JwtTokenIssuer(SECRET, "collabhub-test", Duration.ofMinutes(15));
     private final FakeAccountRepository accounts = new FakeAccountRepository();
     private final FakeSessionRepository sessions = new FakeSessionRepository();
+    private final FakeBlacklist blacklist = new FakeBlacklist();
     private final AtomicReference<Exception> resolvedException = new AtomicReference<>();
     private final HandlerExceptionResolver exceptionResolver = (request, response, handler, ex) -> {
         resolvedException.set(ex);
         return null;
     };
     private final BearerTokenAuthenticationFilter filter =
-            new BearerTokenAuthenticationFilter(tokens, accounts, sessions, exceptionResolver);
+            new BearerTokenAuthenticationFilter(tokens, accounts, sessions, blacklist, exceptionResolver);
 
     @AfterEach
     void clearSecurityContext() {
@@ -132,6 +133,39 @@ class BearerTokenAuthenticationFilterTest {
                 .isEqualTo("INVALID_ACCESS_TOKEN");
     }
 
+    @Test
+    void rejectsBlacklistedAccessTokenBeforeLookingUpSession() throws Exception {
+        String token = tokens.issue(7L, 99L, Instant.now()).token();
+        String jti = tokens.verifyAndGetClaims(token).jti();
+        blacklist.revoked.add(jti);
+        MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(requestWithHeader("Bearer " + token), new MockHttpServletResponse(), chain);
+
+        assertThat(chain.getRequest()).isNull();
+        assertThat(resolvedException.get())
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getCode())
+                .isEqualTo("INVALID_ACCESS_TOKEN");
+    }
+    @Test
+    void preserves503WhenBlacklistInfrastructureIsUnavailable() throws Exception {
+        String token = tokens.issue(7L, 99L, Instant.now()).token();
+        blacklist.failure = new BusinessException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                "ACCESS_TOKEN_BLACKLIST_UNAVAILABLE", "令牌吊销服务暂不可用");
+        MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(requestWithHeader("Bearer " + token), new MockHttpServletResponse(), chain);
+
+        assertThat(chain.getRequest()).isNull();
+        assertThat(resolvedException.get())
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> {
+                    assertThat(((BusinessException) ex).getStatus())
+                            .isEqualTo(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE);
+                    assertThat(((BusinessException) ex).getCode()).isEqualTo("ACCESS_TOKEN_BLACKLIST_UNAVAILABLE");
+                });
+    }
     private static MockHttpServletRequest requestWithHeader(String value) {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader(HttpHeaders.AUTHORIZATION, value);
@@ -153,6 +187,21 @@ class BearerTokenAuthenticationFilterTest {
         }
     }
 
+    private static final class FakeBlacklist implements AccessTokenBlacklist {
+        private final java.util.Set<String> revoked = new java.util.HashSet<>();
+        private RuntimeException failure;
+
+        @Override
+        public void revoke(String jti, Instant expiresAt) {
+            revoked.add(jti);
+        }
+
+        @Override
+        public boolean isRevoked(String jti) {
+            if (failure != null) throw failure;
+            return revoked.contains(jti);
+        }
+    }
     private static final class FakeSessionRepository extends UserSessionRepository {
         private boolean active = true;
 

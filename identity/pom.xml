@@ -40,6 +40,12 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-security</artifactId>
     </dependency>
+    <!-- M2-15：当前登出的 access token jti 黑名单与 TTL -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-data-redis</artifactId>
+    </dependency>
+
     <!-- Argon2PasswordEncoder 的底层实现 -->
     <dependency>
       <groupId>org.bouncycastle</groupId>

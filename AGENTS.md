@@ -27,7 +27,8 @@
 - ✅ M2-13：SMTP 与邮箱验证（`V1003`；注册邮件、24 小时一次性哈希令牌、确认与重发；`IdentityPort` 供邀请识别 ACTIVE 用户）
 - `document` 仍只有包声明，没有业务代码
 - ✅ M2-14：空间邀请与成员管理（`V2004`；7 天一次性哈希令牌、已验证邀请者、成员改角色/移除、所有权转让后原 OWNER 降为 ADMIN）
-- M2 收尾按 [10 批次实施计划](docs/superpowers/plans/2026-12-21-m2-completion-in-10-batches.md) 执行，下一批为 M2-15 / FR-AUTH-005
+- ✅ M2-15：Redis 登出、全设备登出与密码重置（`V1004`；jti 黑名单 TTL、30 分钟一次性哈希令牌、重置后全部会话失效）
+- M2 收尾按 [10 批次实施计划](docs/superpowers/plans/2026-12-21-m2-completion-in-10-batches.md) 执行，下一批为 M2-16 / FR-DOC-001
 
 ---
 
@@ -395,6 +396,7 @@ test(FILE-003): 补秒传的哈希冲突用例
 | Docker 镜像源 `docker.m.daocloud.io` 不放行 minio | 从 `docker.1panel.live` 拉取后 retag |
 | IDEA 用 Maven 3.10 导入后 0 个依赖库、满屏编译错误 | IDEA 2025.3 的 Maven 适配层只支持到 3.9.x（Maven 3.10 会报 `No implementation for ArtifactHandlerManager`）。IDEA 里 Maven home 必须选 **Bundled (3.9.11)**；命令行仍用 3.10，互不影响 |
 | MyBatis-Plus 的 `updateById` 忽略 null 字段 | 想把列改回 NULL（如解除 `locked_until`）必须写显式 SQL 或用 `UpdateWrapper.set`。传 null 等于「这列不动」 |
+| 当前登出的 Redis 黑名单必须先于数据库吊销 | Redis 写失败时不改数据库；数据库失败时保留黑名单，避免旧 access token 出现复活窗口；Redis 故障返回 503，不误报 401 |
 | `@Transactional` 方法里抛异常会回滚副作用 | 失败计数、审计这类「必须留下」的写操作要用 `REQUIRES_NEW` 独立事务，否则随主事务一起回滚（登录失败计数踩过） |
 
 遇到新的问题：**先查 [docs/troubleshooting.md](docs/troubleshooting.md)**（分层定位 → 日志地图 → 五步法 → 已知故障库），

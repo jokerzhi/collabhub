@@ -23,7 +23,8 @@
 - ✅ M2-12：项目修改/删除/恢复与项目成员；READER/WRITER/MANAGER 和 GUEST 项目授权（V2003）
 - ✅ M2-13：SMTP 与邮箱验证；注册邮件、24 小时一次性哈希令牌、确认与防枚举重发（V1003）
 - ✅ M2-14：空间邀请与成员管理（`V2004`；7 天一次性邮件邀请、成员角色/移除、所有权转让与唯一 OWNER）
-- ⏳ 下一批：M2-15 / FR-AUTH-005、FR-AUTH-007 Redis 登出、全设备登出与密码重置
+- ✅ M2-15：Redis 登出、全设备登出与密码重置（`V1004`；jti 黑名单 TTL、双令牌即时失效、30 分钟一次性重置邮件）
+- ⏳ 下一批：M2-16 / FR-DOC-001、FR-DOC-002、FR-DOC-015 文档创建、块结构与文档树
 - 前端 Vue 3 从 M3 开始；M2 只交付 API
 - M2 剩余功能已拆为 [10 个可独立验收的开发批次](docs/superpowers/plans/2026-12-21-m2-completion-in-10-batches.md)（M2-12 至 M2-21）
 
@@ -38,11 +39,12 @@
 | 持久层 | MyBatis-Plus | 见 ADR-0005 |
 | 迁移 | Flyway | 所有表结构变更可追溯 |
 | 认证 | Spring Security + JJWT + Argon2id | 无状态 Bearer access token |
+| 吊销 | Redis | access token jti 黑名单；TTL 不超过令牌剩余寿命 |
 | 邮件 | Spring SMTP + 本机 Mailpit | 验证邮件；本地 Web 查看端口 8025 |
 | 错误 | RFC 9457 ProblemDetail | 见 ADR-0004 |
 | 前端 | Vue 3 + TypeScript + Vite | M3 开始 |
-| 测试 | JUnit 5 + Testcontainers + ArchUnit | 集成测试连真实 MySQL，架构规则可断言 |
-| 后续按需 | Redis、RabbitMQ、MinIO、OpenSearch、Qdrant | 等业务阶段需要时再引入 |
+| 测试 | JUnit 5 + Testcontainers + ArchUnit | 集成测试连真实 MySQL/Redis，架构规则可断言 |
+| 后续按需 | RabbitMQ、MinIO、OpenSearch、Qdrant | 等业务阶段需要时再引入 |
 
 ## 目录结构
 
@@ -112,7 +114,7 @@ curl http://localhost:8080/api/v1/system/info
 | 测试 | `application-test.yml` | 集成测试显式激活 `test`，降低追踪采样 |
 | 生产 | `application-prod.yml` | 强制外部传入数据库、JWT 和 CORS 配置 |
 
-通过 `SPRING_PROFILES_ACTIVE` 切换环境。生产必须显式设置为 `prod`，并提供 `DB_URL`、`DB_USER`、`DB_PASSWORD`、`JWT_SECRET`、`APP_CORS_ALLOWED_ORIGINS`、`MAIL_HOST`、`MAIL_PORT`、`MAIL_USERNAME`、`MAIL_PASSWORD`、`MAIL_FROM`、`MAIL_VERIFICATION_URL`、`MAIL_INVITATION_URL`。真实密钥不得提交到 Git。
+通过 `SPRING_PROFILES_ACTIVE` 切换环境。生产必须显式设置为 `prod`，并提供 `DB_URL`、`DB_USER`、`DB_PASSWORD`、`JWT_SECRET`、`APP_CORS_ALLOWED_ORIGINS`、`MAIL_HOST`、`MAIL_PORT`、`MAIL_USERNAME`、`MAIL_PASSWORD`、`MAIL_FROM`、`MAIL_VERIFICATION_URL`、`MAIL_INVITATION_URL`、`MAIL_PASSWORD_RESET_URL`，以及 `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD`。真实密钥不得提交到 Git。
 
 ## 已实现 API
 
@@ -123,6 +125,10 @@ curl http://localhost:8080/api/v1/system/info
 | POST | `/api/v1/identity/sessions/refresh` | refresh token | 一次性轮换双令牌；旧令牌重放时吊销全部会话 |
 | GET | `/api/v1/identity/users/me` | Bearer | 当前用户，200 |
 | POST | `/api/v1/identity/users/me/password` | Bearer | 修改密码，204；保留当前会话，吊销其他会话双令牌 |
+| DELETE | `/api/v1/identity/sessions/current` | Bearer | 当前设备登出，jti 写入 Redis 黑名单并吊销当前会话 |
+| DELETE | `/api/v1/identity/sessions` | Bearer | 全设备登出，所有 access/refresh token 立即失效 |
+| POST | `/api/v1/identity/password-reset/requests` | 公开 | 请求重置邮件，统一 202，防止账号枚举 |
+| POST | `/api/v1/identity/password-reset/confirm` | 公开 + 重置令牌 | 30 分钟一次性重置；成功 204 并吊销全部会话 |
 | POST | `/api/v1/identity/email-verification/confirm` | 公开 + 验证令牌 | 确认邮箱，200；无效/过期/重放 410 |
 | POST | `/api/v1/identity/email-verification/resend` | 公开 | 重发验证邮件，202；不泄露账号是否存在 |
 | POST | `/api/v1/workspaces` | Bearer | 创建工作空间，201，创建者为 OWNER |
@@ -153,6 +159,8 @@ curl http://localhost:8080/api/v1/system/info
 项目详情查询同时限定项目 ID、空间 ID 和软删除状态。不存在、属于其他空间或 GUEST 未获项目授权时统一返回 `404 PROJECT_NOT_FOUND`；非法项目 ID 返回 `400 INVALID_PROJECT_ID`。完整契约见 [项目详情接口](docs/api-get-project.md)。
 
 项目资料修改、软删除、恢复和成员管理仅 OWNER、ADMIN、MANAGER 可执行；WRITER 面向文档内容写入，不能管理项目。项目成员必须来自当前空间有效成员，角色为 READER、WRITER、MANAGER。完整契约见 [项目写操作与成员接口](docs/api-project-write-and-members.md)。
+
+登出与密码重置契约见 [登出与密码重置接口](docs/api-logout-password-reset.md)。当前登出先写 Redis 黑名单再吊销会话；密码重置在同一事务中消费令牌、更新密码并吊销全部会话。
 
 空间邀请使用 7 天一次性哈希令牌，可邀请尚未注册的邮箱；接受者必须完成该邮箱验证。成员写入通过空间行锁串行化，转让后原 OWNER 变为 ADMIN。完整契约见 [空间邀请与成员管理接口](docs/api-workspace-invitations.md)。
 

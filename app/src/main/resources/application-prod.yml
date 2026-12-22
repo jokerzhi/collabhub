@@ -4,6 +4,12 @@ spring:
     url: ${DB_URL}
     username: ${DB_USER}
     password: ${DB_PASSWORD}
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      password: ${REDIS_PASSWORD}
+      timeout: 5s
   mail:
     host: ${MAIL_HOST}
     port: ${MAIL_PORT}
@@ -21,6 +27,7 @@ app:
   mail:
     from: ${MAIL_FROM}
     verification-url: ${MAIL_VERIFICATION_URL}
+    password-reset-url: ${MAIL_PASSWORD_RESET_URL}
     invitation-url: ${MAIL_INVITATION_URL}
     delivery-enabled: true
   cors:

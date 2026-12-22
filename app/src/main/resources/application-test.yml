@@ -1,4 +1,9 @@
 spring:
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      timeout: 2s
   mail:
     host: 127.0.0.1
     port: 1025
@@ -11,6 +16,7 @@ app:
   mail:
     from: test@collabhub.local
     verification-url: http://localhost:5173/verify-email
+    password-reset-url: http://localhost:5173/reset-password
     invitation-url: http://localhost:5173/accept-invitation
     # CI 不依赖本机 SMTP；邮件行为由 EmailVerificationIT 的可检查网关覆盖
     delivery-enabled: false

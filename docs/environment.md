@@ -13,6 +13,7 @@
 | Maven 本地仓库 | — | `D:\工具\maven-repository` | 阿里云 central 镜像 |
 | MySQL | 8.0.35 | `D:\工具\mysql-8.0.35-winx64` | Windows 服务运行中 |
 | Mailpit | 1.35.1 | `D:\工具\mailpit`；SMTP 1025、Web 8025 | 真实注册、重发和故障恢复已验证 |
+| Redis | 本机现有服务；CI 为 7.4 | `127.0.0.1:6379`；开发密码默认空 | jti 黑名单和 TTL 已验证 |
 | IntelliJ IDEA | 2026.3.2 | 项目 SDK 使用 Temurin 25 | Maven 导入和应用运行已验证 |
 | Git | 系统安装 | 远程仓库使用 HTTPS | 可用 |
 
@@ -79,7 +80,7 @@ curl http://localhost:8080/actuator/health
 curl http://localhost:8080/api/v1/system/info
 ```
 
-当前已验证 Java `25.0.5.1`、MySQL `8.0.35`、Mailpit `1.35.1`；数据库最高 Flyway 版本为 `2004`，identity 已执行 `1003`。健康检查中的数据库和邮件组件均为 `UP`。
+当前已验证 Java `25.0.5.1`、MySQL `8.0.35`、Mailpit `1.35.1`；数据库最高 Flyway 版本为 `2004`，identity 已执行 `1004`。健康检查中的数据库、Redis 和邮件组件均为 `UP`。
 
 `verify` 中的 `*IT` 使用 Testcontainers，需要 Docker。当前本地开发只执行 `test`；GitHub CI 的 runner 提供 Docker，负责完整集成测试。
 
@@ -103,6 +104,8 @@ curl http://localhost:8080/api/v1/system/info
 - `MAIL_FROM`
 - `MAIL_VERIFICATION_URL`（前端验证页面地址，服务端会附加 `?token=`）
 - `MAIL_INVITATION_URL`（前端空间邀请接受页面地址，服务端会附加 `?token=`）
+- `MAIL_PASSWORD_RESET_URL`（前端密码重置页面地址，服务端会附加 `?token=`）
+- `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD`
 
 开发环境默认连接 `127.0.0.1:1025`，无需 SMTP 账号；测试环境禁用真实外部投递，由集成测试替换邮件网关。生产配置不提供源码默认口令，不输出开发 SQL 日志，健康检查不展示组件详情。真实密钥放环境变量或本地 `.env`，不得提交到 Git。
 
@@ -127,7 +130,7 @@ IDEA 的 Maven 导入使用 IDE 兼容机制；命令行构建统一使用仓库
 | M4 | Spring AI、RAG、Qdrant、OpenAPI、管理后台 |
 | M5/M6 | 完整可观测性、压测、备份恢复和容器化部署 |
 
-技术按业务阶段引入。当前本地后端运行需要 JDK 25、Maven Wrapper、MySQL 8；注册和邀请邮件验收还需要 Mailpit，全程不使用 Docker。
+技术按业务阶段引入。当前本地后端运行需要 JDK 25、Maven Wrapper、MySQL 8；注册、邀请和密码重置邮件验收还需要 Mailpit；登出及受保护接口需要 Redis。当前本地验收不使用 Docker，CI 使用 MySQL 8.0.35 和 Redis 7.4 Testcontainers。
 
 ## 7. 排障入口
 

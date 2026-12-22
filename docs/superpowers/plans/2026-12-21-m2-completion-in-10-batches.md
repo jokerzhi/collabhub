@@ -183,27 +183,29 @@ Expected: 全部通过。用户 A 验证邮箱后邀请 B；B 注册、验证并
 - Consumes: access token 的 `jti / exp / sid`、现有会话吊销、SMTP。
 - Produces: `AccessTokenBlacklist.revoke(String jti, Instant expiresAt)`、`isRevoked(String jti)`；登出与重置接口。
 
-- [ ] **Step 1: 配置 Redis 并写失败测试**
+- [x] **Step 1: 配置 Redis 并写失败测试**
 
 Redis 7.4 在 WSL2 运行并绑定 `127.0.0.1:6379`，凭据只放环境变量。契约固定 `DELETE /api/v1/identity/sessions/current`、`DELETE /api/v1/identity/sessions`、`POST /api/v1/identity/password-reset/requests`、`POST /api/v1/identity/password-reset/confirm`。覆盖当前登出、全设备登出、旧 access 立即 401、refresh 立即 401、重置邮件一次性 30 分钟、重置后所有会话失效、未知邮箱响应一致。
 
-- [ ] **Step 2: 确认 RED**
+- [x] **Step 2: 确认 RED**
 
 Run: `./mvnw.cmd -pl identity -am test -Dtest=LogoutServiceTest,PasswordResetServiceTest -Dsurefire.failIfNoSpecifiedTests=false`
 
 Expected: FAIL，黑名单和重置服务不存在。
 
-- [ ] **Step 3: 实现 Redis TTL 和重置令牌**
+- [x] **Step 3: 实现 Redis TTL 和重置令牌**
 
 JWT 解析结果增加 `jti` 和 `expiresAt`。当前登出先把 jti 写入 Redis（TTL 为令牌剩余寿命），再吊销数据库会话；Redis 写失败时不执行登出，数据库失败时仅多保留一个安全黑名单项，重试仍可完成。全设备登出同时吊销全部数据库会话，其他 access token 因会话检查立即失效。过滤器在验签后检查黑名单。密码重置令牌只存哈希，30 分钟过期且一次性；重置密码、消费令牌、吊销全部会话在同一事务。
 
-- [ ] **Step 4: 自动化和真实 Redis 验收**
+- [x] **Step 4: 自动化和真实 Redis 验收**
 
 Run: `./mvnw.cmd test`
 
 Expected: 全部通过。真实双会话请求验证当前登出只影响当前设备、全设备登出影响全部设备；旧 access 在 JWT 未过期时也立即 401；重置邮件链接第二次使用返回 410。查询 Redis key 的 TTL 不超过 access token 剩余时间。
 
-- [ ] **Step 5: 文档、提交和推送**
+实际：完整 mvn test 共 95 项通过，新增 LogoutIT 与 PasswordResetIT 覆盖 MySQL/Redis Testcontainers。最终打包成功；真实双会话验收中当前登出仅吊销当前设备，全设备登出使用户 62 的两条会话均为 LOGOUT_ALL；用户 63 重置后两条旧会话为 PASSWORD_RESET，旧密码 401、新密码 200、重放 410；Redis 黑名单实测 TTL=899 秒，V1004 和令牌消费状态已在 MySQL 核对。
+
+- [x] **Step 5: 文档、提交和推送**
 
 提交 `feat(AUTH-005): 完成登出与密码重置`，更新 Redis 环境、接口和排障文档，推送并检查 CI。
 

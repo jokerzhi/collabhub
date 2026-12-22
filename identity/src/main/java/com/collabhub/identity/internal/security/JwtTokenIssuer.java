@@ -108,11 +108,17 @@ public class JwtTokenIssuer {
         if (!(claims.get("sid") instanceof Number sessionId)) {
             throw new JwtException("access token 缺少有效的 sid 声明");
         }
-        return new AccessTokenClaims(Long.parseLong(claims.getSubject()), sessionId.longValue());
+        String jti = claims.getId();
+        Date expiration = claims.getExpiration();
+        if (jti == null || jti.isBlank() || expiration == null) {
+            throw new JwtException("access token 缺少有效的 jti 或 exp 声明");
+        }
+        return new AccessTokenClaims(Long.parseLong(claims.getSubject()), sessionId.longValue(),
+                jti, expiration.toInstant());
     }
 
-    /** 通过签名的最小身份声明；会话是否仍有效必须再查数据库。 */
-    public record AccessTokenClaims(long userId, long sessionId) {
+    /** 通过签名的最小身份声明；黑名单和会话是否有效仍须分别检查 Redis 与数据库。 */
+    public record AccessTokenClaims(long userId, long sessionId, String jti, Instant expiresAt) {
     }
 
     /** 签发结果：令牌 + 过期时刻（避免调用方自己再算一次，算错了就对不上）。 */

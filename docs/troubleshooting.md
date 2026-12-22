@@ -295,6 +295,17 @@ docker logs ch-redis --tail 100        # 直接看容器
 | **验证** | 重试返回 201 和新的邀请 ID，Mailpit 出现“CollabHub 空间邀请”；新链接可接受，已撤销链接返回 `410 WORKSPACE_INVITATION_INVALID`；日志和数据库只出现令牌哈希，不出现原始令牌 |
 ---
 
+### 5.18 登出或受保护接口返回 `ACCESS_TOKEN_BLACKLIST_UNAVAILABLE`
+
+| | |
+|---|---|
+| **现象** | 当前登出或携带 Bearer token 的请求返回 503，`code=ACCESS_TOKEN_BLACKLIST_UNAVAILABLE`；不是用户凭证突然变成 401 |
+| **怎么认** | 应用日志存在 Redis 连接异常；本机执行 `D:\工具\Redis\redis-cli.exe -h 127.0.0.1 -p 6379 PING`，正常应返回 `PONG` |
+| **原因** | 当前登出必须先写 jti 黑名单，再吊销数据库会话；认证过滤器也必须读取黑名单。Redis 故障时继续执行会违反“旧 token 立即失效”的安全语义 |
+| **修法** | 恢复 `REDIS_HOST / REDIS_PORT / REDIS_PASSWORD` 指向的 Redis 后重试。Redis 写失败时数据库会话没有被吊销；若数据库随后失败，黑名单会保留，可直接重试登出 |
+| **验证** | 当前登出返回 204，旧 access/refresh 均为 401；其他设备仍返回 200。`TTL identity:access-blacklist:{jti}` 大于 0 且不超过 access token 剩余秒数 |
+
+---
 ## 6. 两个完整案例
 
 ### 6.1 IDEA 0 依赖库（因果链）

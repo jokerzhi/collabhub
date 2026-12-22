@@ -5,6 +5,9 @@ import com.collabhub.identity.api.EmailVerificationRequest;
 import com.collabhub.identity.api.EmailVerificationResponse;
 import com.collabhub.identity.api.LoginRequest;
 import com.collabhub.identity.api.LoginResponse;
+import com.collabhub.identity.api.PasswordResetConfirmRequest;
+import com.collabhub.identity.api.PasswordResetRequest;
+import com.collabhub.identity.api.PasswordResetResponse;
 import com.collabhub.identity.api.RegisterRequest;
 import com.collabhub.identity.api.RefreshSessionRequest;
 import com.collabhub.identity.api.ResendEmailRequest;
@@ -13,14 +16,21 @@ import com.collabhub.identity.internal.service.ChangePasswordService;
 import com.collabhub.identity.internal.service.ClientInfo;
 import com.collabhub.identity.internal.service.EmailVerificationService;
 import com.collabhub.identity.internal.service.LoginService;
+import com.collabhub.identity.internal.service.LogoutService;
+import com.collabhub.identity.internal.service.PasswordResetService;
 import com.collabhub.identity.internal.service.RefreshSessionService;
 import com.collabhub.identity.internal.service.RegistrationService;
+import com.collabhub.identity.internal.security.JwtTokenIssuer;
+import com.collabhub.platform.error.BusinessException;
 import com.collabhub.platform.security.CurrentUser;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.StringUtils;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -54,17 +64,23 @@ public class IdentityController {
     private final RefreshSessionService refreshSessionService;
     private final ChangePasswordService changePasswordService;
     private final EmailVerificationService emailVerificationService;
+    private final LogoutService logoutService;
+    private final PasswordResetService passwordResetService;
 
     public IdentityController(RegistrationService registrationService,
                               LoginService loginService,
                               RefreshSessionService refreshSessionService,
                               ChangePasswordService changePasswordService,
-                              EmailVerificationService emailVerificationService) {
+                              EmailVerificationService emailVerificationService,
+                              LogoutService logoutService,
+                              PasswordResetService passwordResetService) {
         this.registrationService = registrationService;
         this.loginService = loginService;
         this.refreshSessionService = refreshSessionService;
         this.changePasswordService = changePasswordService;
         this.emailVerificationService = emailVerificationService;
+        this.logoutService = logoutService;
+        this.passwordResetService = passwordResetService;
     }
 
     /**
@@ -165,6 +181,42 @@ public class IdentityController {
         return ResponseEntity.noContent().build();
     }
 
+    /**
+     * FR-AUTH-005：当前设备登出。jti/exp 来自认证过滤器写入的 details，不信任请求体。
+     *
+     * @param authentication 当前 Spring Security 认证对象
+     * @return 204；Redis 写失败时不执行数据库吊销
+     */
+    @DeleteMapping("/sessions/current")
+    public ResponseEntity<Void> logoutCurrent(Authentication authentication) {
+        CurrentUser user = (CurrentUser) authentication.getPrincipal();
+        if (!(authentication.getDetails() instanceof JwtTokenIssuer.AccessTokenClaims claims)) {
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, "INVALID_ACCESS_TOKEN", "访问令牌缺少会话声明");
+        }
+        logoutService.logoutCurrent(user.id(), user.sessionId(), claims);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** FR-AUTH-005：吊销当前用户全部有效会话，成功返回 204。 */
+    @DeleteMapping("/sessions")
+    public ResponseEntity<Void> logoutAll(@AuthenticationPrincipal CurrentUser currentUser) {
+        logoutService.logoutAll(currentUser.id());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** FR-AUTH-007：受理密码重置邮件；所有账号状态统一返回 202，防止账号枚举。 */
+    @PostMapping("/password-reset/requests")
+    public ResponseEntity<PasswordResetResponse> requestPasswordReset(
+            @Valid @RequestBody PasswordResetRequest request) {
+        return ResponseEntity.accepted().body(passwordResetService.request(request));
+    }
+
+    /** FR-AUTH-007：消费一次性令牌、更新密码并吊销全部会话，成功返回 204。 */
+    @PostMapping("/password-reset/confirm")
+    public ResponseEntity<Void> confirmPasswordReset(@Valid @RequestBody PasswordResetConfirmRequest request) {
+        passwordResetService.confirm(request);
+        return ResponseEntity.noContent().build();
+    }
     /**
      * 取客户端 IP。
      *

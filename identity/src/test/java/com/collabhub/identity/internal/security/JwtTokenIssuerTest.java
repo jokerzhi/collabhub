@@ -33,6 +33,8 @@ class JwtTokenIssuerTest {
 
         assertThat(claims.userId()).isEqualTo(42L);
         assertThat(claims.sessionId()).isEqualTo(7L);
+        assertThat(claims.jti()).isNotBlank();
+        assertThat(claims.expiresAt()).isAfter(Instant.now());
     }
 
     @Test

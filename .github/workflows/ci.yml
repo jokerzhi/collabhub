@@ -15,6 +15,19 @@ jobs:
     name: Build & Verify
     runs-on: ubuntu-latest
 
+    # 既有的受保护接口测试也会经过 Redis 黑名单；job 级服务供这些测试共享。
+    # LogoutIT / PasswordResetIT 仍用独立 Testcontainers Redis 验证动态端口和真实 TTL。
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4

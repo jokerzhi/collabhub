@@ -51,6 +51,7 @@ class IdentitySchemaIT {
         assertThat(tableExists("user_credential")).isTrue();
         assertThat(tableExists("user_session")).isTrue();
         assertThat(tableExists("email_verification")).isTrue();
+        assertThat(tableExists("password_reset")).isTrue();
     }
 
     @Test
@@ -79,10 +80,10 @@ class IdentitySchemaIT {
     void flywayAppliedTheIdentityMigrations() {
         var versions = jdbc.queryForList(
                 "SELECT CAST(version AS UNSIGNED) FROM flyway_schema_history "
-                        + "WHERE success = 1 AND version IN ('1001', '1002', '1003')",
+                        + "WHERE success = 1 AND version IN ('1001', '1002', '1003', '1004')",
                 Integer.class);
 
-        assertThat(versions).containsExactlyInAnyOrder(1001, 1002, 1003);
+        assertThat(versions).containsExactlyInAnyOrder(1001, 1002, 1003, 1004);
     }
 
     // ---------------------------------------------------------------- helpers
